@@ -47,6 +47,8 @@ input{flex:1;box-sizing:border-box;padding:12px;border-radius:10px;border:1px so
 #status.wait{color:#94a3b8}
 #status.err{color:#fde68a;background:#713f12;padding:8px;border-radius:10px}
 #settingsMsg{font-size:12px;margin:0 0 8px;min-height:0;color:#bbf7d0}
+#startBtn{width:100%;padding:14px;border-radius:10px;border:none;background:#38bdf8;color:#0f172a;font-size:18px;font-weight:600;cursor:pointer}
+#dialogue{display:none}
 </style>
 </head>
 <body>
@@ -69,15 +71,18 @@ input{flex:1;box-sizing:border-box;padding:12px;border-radius:10px;border:1px so
 </div>
 <p class="privacy">Записанный голос отправляется на серверы OpenAI для распознавания речи. Ключ API хранится только на этом устройстве и используется лишь для запросов к OpenAI.</p>
 </div>
+<button type="button" id="startBtn">Начать / Start</button>
+<div id="dialogue">
 <div id="question">Hi! I am Ava. What is your name?</div>
 <div class="row">
-<input id="answer" placeholder="Type or tap the mic..." autocomplete="off" enterkeyhint="send">
-<button type="button" id="mic" title="Voice input">&#127908;</button>
+<input id="answer" placeholder="Type or tap the mic..." autocomplete="off" enterkeyhint="send" disabled>
+<button type="button" id="mic" title="Voice input" disabled>&#127908;</button>
 </div>
 <div id="status"></div>
-<button type="button" id="send">Send</button>
+<button type="button" id="send" disabled>Send</button>
 <div id="feedback"></div>
 <div class="prog" id="prog"></div>
+</div>
 </div>
 <script>
 var questions=[
@@ -337,7 +342,23 @@ inp.addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault(
 if('serviceWorker' in navigator){
   navigator.serviceWorker.register('./sw.js').catch(function(){});
 }
-show(0);
+var startBtn=document.getElementById('startBtn');
+var dialogue=document.getElementById('dialogue');
+startBtn.addEventListener('click',function(){
+  try{
+    window.speechSynthesis.cancel();
+    var unlock=new SpeechSynthesisUtterance(' ');
+    unlock.volume=0;
+    unlock.lang='en-US';
+    window.speechSynthesis.speak(unlock);
+  }catch(e){}
+  startBtn.style.display='none';
+  dialogue.style.display='block';
+  inp.disabled=false;
+  mic.disabled=false;
+  btn.disabled=false;
+  show(0);
+});
 </script>
 </body>
 </html>
