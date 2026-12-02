@@ -15,8 +15,8 @@ h1{font-size:20px;margin:0 0 4px;text-align:center}
 input{flex:1;box-sizing:border-box;padding:12px;border-radius:10px;border:1px solid #334155;background:#0f172a;color:#e2e8f0;font-size:16px}
 #mic{width:48px;padding:0;border-radius:10px;border:none;background:#38bdf8;color:#0f172a;font-size:20px;cursor:pointer;flex-shrink:0}
 #mic.rec{background:#ef4444;color:#fff}
-button{width:100%;padding:12px;border-radius:10px;border:none;background:#38bdf8;color:#0f172a;font-size:16px;font-weight:600;cursor:pointer}
-button:disabled{opacity:.5}
+#send{width:100%;padding:12px;border-radius:10px;border:none;background:#38bdf8;color:#0f172a;font-size:16px;font-weight:600;cursor:pointer}
+#send:disabled{opacity:.5}
 #feedback{margin-top:12px;font-size:14px;line-height:1.5;padding:10px;border-radius:10px;display:none}
 .ok{background:#14532d;color:#bbf7d0}
 .fix{background:#713f12;color:#fde68a}
@@ -28,34 +28,34 @@ button:disabled{opacity:.5}
 <img class="avatar" src="https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=300&h=300&fit=crop" alt="Ava">
 <h1>Ava</h1>
 <div class="sub">English practice · elementary · voice or typing</div>
-<div id="question">Hi! I'm Ava. What's your name?</div>
+<div id="question">Hi! I am Ava. What is your name?</div>
 <div class="row">
-<input id="answer" placeholder="Type or tap the mic..." autocomplete="off">
-<button id="mic" title="Voice input">🎙️</button>
+<input id="answer" placeholder="Type or tap the mic..." autocomplete="off" enterkeyhint="send">
+<button type="button" id="mic" title="Voice input">&#127908;</button>
 </div>
-<button id="send">Send</button>
+<button type="button" id="send">Send</button>
 <div id="feedback"></div>
 <div class="prog" id="prog"></div>
 </div>
 <script>
-const questions=[
-{q:"Hi! I'm Ava. What's your name?",a:/my name is|i am|i'm/i,tip:"Say: My name is Anton."},
+var questions=[
+{q:"Hi! I am Ava. What is your name?",a:/my name is|i am|i'm/i,tip:"Say: My name is Anton."},
 {q:"Nice to meet you, Anton! How are you today?",a:/i am|i'm|fine|good|okay|great/i,tip:"Say: I am fine, thank you."},
 {q:"What do you do? Do you work or study?",a:/work|study|i am a/i,tip:"Say: I work in construction. or I study English."},
 {q:"Where are you from?",a:/i am from|i'm from/i,tip:"Say: I am from Russia."},
 {q:"What do you like to do in your free time?",a:/i like|i love/i,tip:"Say: I like playing tennis."}
 ];
-let i=0;
-const qEl=document.getElementById('question'),fb=document.getElementById('feedback'),inp=document.getElementById('answer'),btn=document.getElementById('send'),mic=document.getElementById('mic'),prog=document.getElementById('prog);
-function speak(t){try{const u=new SpeechSynthesisUtterance(t);u.lang='en-US';u.rate=.9;speechSynthesis.speak(u);}catch(e){}}
+var i=0;
+var qEl=document.getElementById('question'),fb=document.getElementById('feedback'),inp=document.getElementById('answer'),btn=document.getElementById('send'),mic=document.getElementById('mic'),prog=document.getElementById('prog);
+function speak(t){try{var u=new SpeechSynthesisUtterance(t);u.lang='en-US';u.rate=0.9;window.speechSynthesis.cancel();window.speechSynthesis.speak(u);}catch(e){}}
 function show(n){qEl.textContent=questions[n].q;fb.style.display='none';inp.value='';inp.focus();prog.textContent='Question '+(n+1)+' of '+questions.length;speak(questions[n].q);}
-btn.onclick=()=>{const v=inp.value.trim();if(!v)return;check(v);}
-function check(v){const cur=questions[i];if(cur.a.test(v)){fb.className='ok';fb.textContent='Correct! Great job.';fb.style.display='block';setTimeout(()=>{i++;if(i<questions.length)show(i);else{qEl.textContent='Excellent! You finished the dialogue. Open this page again to practice more.';btn.disabled=true;mic.disabled=true;prog.textContent='Done';}},1200);}else{fb.className='fix';fb.innerHTML='Almost! Try again.<br>Tip: '+cur.tip;fb.style.display='block';speak('Try again. '+cur.tip);}}
-const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-let rec=null,listening=false;
-if(SR){rec=new SR();rec.lang='en-US';rec.interimResults=false;rec.maxAlternatives=1;rec.onresult=e=>{const t=e.results[0][0].transcript;inp.value=t;check(t);};rec.onend=()=>{listening=false;mic.classList.remove('rec');mic.textContent='🎙️';};rec.onerror=()=>{listening=false;mic.classList.remove('rec');mic.textContent='🎙️';};}
-mic.onclick=()=>{if(!rec){fb.className='fix';fb.textContent='Voice input is not supported in this browser. Use Chrome or Safari.';fb.style.display='block';return;}if(listening){rec.stop();return;}listening=true;mic.classList.add('rec');mic.textContent='🔴';try{rec.start();}catch(e){listening=false;mic.classList.remove('rec');mic.textContent='🎙️';}};
-inp.addEventListener('keydown',e=>{if(e.key==='Enter')btn.click();});
+function check(v){var cur=questions[i];if(cur.a.test(v)){fb.className='ok';fb.textContent='Correct! Great job.';fb.style.display='block';setTimeout(function(){i++;if(i<questions.length)show(i);else{qEl.textContent='Excellent! You finished the dialogue. Reload the page to practice again.';btn.disabled=true;mic.disabled=true;prog.textContent='Done';}},1200);}else{fb.className='fix';fb.innerHTML='Almost! Try again.<br>Tip: '+cur.tip;fb.style.display='block';speak('Try again. '+cur.tip);}}
+btn.addEventListener('click',function(){var v=inp.value.trim();if(!v)return;check(v);});
+var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+var rec=null,listening=false;
+if(SR){rec=new SR();rec.lang='en-US';rec.interimResults=false;rec.maxAlternatives=1;rec.onresult=function(e){var t=e.results[0][0].transcript;inp.value=t;check(t);};rec.onend=function(){listening=false;mic.classList.remove('rec');mic.textContent='\uD83C\uDF99\uFE0F';};rec.onerror=function(){listening=false;mic.classList.remove('rec');mic.textContent='\uD83C\uDF99\uFE0F';};}
+mic.addEventListener('click',function(){if(!rec){fb.className='fix';fb.textContent='Voice input is not supported in this browser.';fb.style.display='block';return;}if(listening){rec.stop();return;}listening=true;mic.classList.add('rec');mic.textContent='\uD83D\uDD34';try{rec.start();}catch(e){listening=false;mic.classList.remove('rec');mic.textContent='\uD83C\uDF99\uFE0F';}});
+inp.addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();btn.click();}});
 show(0);
 </script>
 </body>
