@@ -4,120 +4,317 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#0f172a">
-<title>English Ava — Unit 1</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Ava">
+<title>English Ava</title>
 <style>
-body{margin:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#0f172a;color:#e2e8f0;display:flex;flex-direction:column;align-items:center;min-height:100vh;padding:12px}
-.card{width:100%;max-width:420px;background:#1e293b;border-radius:16px;padding:16px;box-shadow:0 8px 32px rgba(0,0,0,.4);position:relative;box-sizing:border-box}
-.avatar{width:100px;height:100px;border-radius:50%;object-fit:cover;margin:0 auto 12px;display:block;border:3px solid #38bdf8}
-h1{font-size:20px;margin:0 0 4px;text-align:center}
-.sub{font-size:13px;color:#94a3b8;text-align:center;margin-bottom:16px}
-#menu button,#startLesson{width:100%;margin-bottom:8px;padding:12px;border-radius:10px;border:none;background:#334155;color:#e2e8f0;font-size:16px;cursor:pointer;text-align:left}
-#menu button:hover,#startLesson:hover{background:#475569}
-#question{font-size:17px;line-height:1.5;min-height:52px;margin-bottom:12px;padding:12px;background:#0f172a;border-radius:10px}
-.row{display:flex;gap:8px;margin-bottom:10px}
-input{flex:1;box-sizing:border-box;padding:12px;border-radius:10px;border:1px solid #334155;background:#0f172a;color:#e2e8f0;font-size:16px}
-#send{width:100%;padding:12px;border-radius:10px;border:none;background:#38bdf8;color:#0f172a;font-size:16px;font-weight:600;cursor:pointer}
-#feedback{margin-top:12px;font-size:14px;line-height:1.5;padding:10px;border-radius:10px;display:none}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#0f172a;color:#e2e8f0;display:flex;flex-direction:column;align-items:center;min-height:100vh;padding:12px;box-sizing:border-box}
+.card{width:100%;max-width:440px;background:#1e293b;border-radius:16px;padding:16px;box-shadow:0 8px 32px rgba(0,0,0,.4);position:relative;box-sizing:border-box}
+.avatar{width:90px;height:90px;border-radius:50%;object-fit:cover;margin:0 auto 10px;display:block;border:3px solid #38bdf8}
+h1{font-size:22px;margin:0 0 2px;text-align:center}
+.sub{font-size:13px;color:#94a3b8;text-align:center;margin-bottom:14px}
+#settingsBtn{position:absolute;top:12px;right:12px;width:36px;height:36px;border:none;border-radius:10px;background:#334155;color:#e2e8f0;font-size:18px;cursor:pointer}
+#settings{display:none;margin-bottom:12px;padding:12px;background:#0f172a;border-radius:10px}
+#settings.open{display:block}
+#settings label{display:block;font-size:12px;color:#94a3b8;margin:8px 0 4px}
+#settings input,#settings select{width:100%;padding:10px;border-radius:8px;border:1px solid #334155;background:#1e293b;color:#e2e8f0;font-size:14px;box-sizing:border-box;margin-bottom:4px}
+.settings-actions{display:flex;gap:6px;margin-top:8px}
+.settings-actions button{flex:1;padding:8px;border-radius:8px;border:none;font-size:13px;font-weight:600;cursor:pointer}
+#saveKeys{background:#38bdf8;color:#0f172a}
+#clearKeys{background:#334155;color:#e2e8f0}
+#menu button{width:100%;margin-bottom:8px;padding:14px;border-radius:10px;border:none;background:#334155;color:#e2e8f0;font-size:16px;cursor:pointer;text-align:left}
+#menu button:hover{background:#475569}
+#dialogue,#freeTalk{display:none}
+#question,#avaReply{font-size:16px;line-height:1.5;min-height:48px;margin-bottom:10px;padding:12px;background:#0f172a;border-radius:10px}
+.row{display:flex;gap:8px;margin-bottom:8px}
+input[type=text]{flex:1;padding:12px;border-radius:10px;border:1px solid #334155;background:#0f172a;color:#e2e8f0;font-size:16px;box-sizing:border-box}
+#send,#freeSend{width:100%;padding:12px;border-radius:10px;border:none;background:#38bdf8;color:#0f172a;font-size:16px;font-weight:600;cursor:pointer}
+#feedback,#freeFeedback{margin-top:10px;font-size:14px;line-height:1.5;padding:10px;border-radius:10px;display:none}
 .ok{background:#14532d;color:#bbf7d0}
 .fix{background:#713f12;color:#fde68a}
-.prog{font-size:12px;color:#64748b;text-align:center;margin-top:10px}
-#settingsBtn{position:absolute;top:12px;right:12px;width:36px;height:36px;border:none;border-radius:10px;background:#334155;color:#e2e8f0;font-size:18px;cursor:pointer}
-#dialogue{display:none}
+.prog{font-size:12px;color:#64748b;text-align:center;margin-top:8px}
+.back{margin-top:10px;width:100%;padding:10px;border:none;border-radius:10px;background:#334155;color:#e2e8f0;cursor:pointer}
+.topic-btns{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.topic-btns button{padding:8px 12px;border-radius:8px;border:none;background:#334155;color:#e2e8f0;font-size:13px;cursor:pointer}
 </style>
 </head>
 <body>
 <div class="card">
-<button type="button" id="settingsBtn">&#9881;</button>
+<button type="button" id="settingsBtn" title="Настройки">&#9881;</button>
 <img class="avatar" src="ava_avatar.jpg" alt="Ava">
 <h1>Ava</h1>
-<div class="sub">Solutions Pre-Intermediate · Unit 1</div>
-<div id="menu">
-  <button onclick="startLesson('1A')">1A · Personality adjectives</button>
-  <button onclick="startLesson('1B')">1B · Present simple & continuous</button>
-  <button onclick="startLesson('practice')">Practice dialogue</button>
+<div class="sub">English teacher · lessons + free talk</div>
+
+<div id="settings">
+  <label>Ключ OpenAI (Whisper)</label>
+  <input id="openaiKey" type="password" placeholder="sk-...">
+  <label>Ключ ElevenLabs</label>
+  <input id="elevenKey" type="password" placeholder="API key">
+  <label>Ключ Claude (Anthropic)</label>
+  <input id="claudeKey" type="password" placeholder="sk-ant-...">
+  <label>Голос ElevenLabs</label>
+  <select id="elevenVoice">
+    <option value="EXAVITQu4vr4xnSDxMaL">Sarah</option>
+    <option value="FGY2WhTYpPnrIDTdsKH5">Laura</option>
+    <option value="cgSgspJ2msm6clMCkdW9">Jessica</option>
+  </select>
+  <label>Скорость речи</label>
+  <select id="elevenSpeed">
+    <option value="0.75">0.75x</option>
+    <option value="0.85" selected>0.85x</option>
+    <option value="1">1x</option>
+    <option value="1.15">1.15x</option>
+  </select>
+  <div class="settings-actions">
+    <button id="saveKeys">Сохранить ключи</button>
+    <button id="clearKeys">Очистить</button>
+  </div>
+  <div id="settingsMsg" style="font-size:12px;margin-top:6px;color:#bbf7d0"></div>
+  <p style="font-size:11px;color:#64748b;margin:8px 0 0">Ключи хранятся только на этом устройстве.</p>
 </div>
+
+<div id="menu">
+  <button onclick="showLessons()">Уроки (Unit 1)</button>
+  <button onclick="showFreeTalk()">Свободный разговор</button>
+</div>
+
+<div id="lessonsMenu" style="display:none">
+  <button onclick="startLesson('1A')">1A · Personality</button>
+  <button onclick="startLesson('1B')">1B · Present tenses</button>
+  <button onclick="startLesson('practice')">Practice dialogue</button>
+  <button class="back" onclick="showMainMenu()">← Назад</button>
+</div>
+
 <div id="dialogue">
   <div id="question"></div>
-  <div class="row"><input id="answer" placeholder="Your answer..."></div>
-  <button id="send">Send</button>
+  <div class="row"><input id="answer" type="text" placeholder="Твой ответ..."></div>
+  <button id="send">Отправить</button>
   <div id="feedback"></div>
   <div class="prog" id="prog"></div>
-  <button id="back" style="margin-top:12px;width:100%;padding:10px;border:none;border-radius:10px;background:#334155;color:#e2e8f0">← Back to menu</button>
+  <button class="back" onclick="showMainMenu()">← В меню</button>
+</div>
+
+<div id="freeTalk">
+  <div class="topic-btns" id="topicBtns">
+    <button data-topic="daily routine">Daily routine</button>
+    <button data-topic="family">Family</button>
+    <button data-topic="hobbies">Hobbies</button>
+    <button data-topic="work">Work</button>
+    <button data-topic="travel">Travel</button>
+    <button data-topic="food">Food</button>
+    <button data-topic="past weekend">Past weekend</button>
+    <button data-topic="future plans">Future plans</button>
+  </div>
+  <div id="avaReply">Выбери тему или просто напиши что-нибудь.</div>
+  <div class="row"><input id="freeInput" type="text" placeholder="Говори или пиши..."></div>
+  <button id="freeSend">Отправить</button>
+  <div id="freeFeedback"></div>
+  <button class="back" onclick="showMainMenu()">← В меню</button>
 </div>
 </div>
+
 <script>
+const LS = {
+  openai: 'ava.openai',
+  eleven: 'ava.eleven',
+  claude: 'ava.claude',
+  voice: 'ava.voice',
+  speed: 'ava.speed'
+};
+
 const lessons = {
   '1A': [
     {q: "What adjective describes a person who always helps others?", a: /generous|kind/i, tip: "generous"},
     {q: "A person who never does any work is...", a: /lazy/i, tip: "lazy"},
-    {q: "If someone is always rude, we can say they are...", a: /impolite|rude/i, tip: "rude or impolite"},
-    {q: "Describe yourself in one personality adjective.", a: /.+/i, tip: "Any adjective: confident, quiet, funny..."}
+    {q: "If someone is always rude, we can say they are...", a: /impolite|rude/i, tip: "rude"},
+    {q: "Describe yourself in one personality adjective.", a: /.+/i, tip: "confident, quiet, funny..."}
   ],
   '1B': [
     {q: "I _____ (work) in construction. (present simple)", a: /work/i, tip: "work"},
     {q: "She _____ (study) English every day.", a: /studies/i, tip: "studies"},
-    {q: "Right now I _____ (learn) English with Ava. (present continuous)", a: /am learning|\'m learning/i, tip: "am learning"},
-    {q: "They _____ (not / play) tennis at the moment.", a: /aren\'t playing|are not playing/i, tip: "aren't playing"}
+    {q: "Right now I _____ (learn) English with Ava.", a: /am learning|'m learning/i, tip: "am learning"},
+    {q: "They _____ (not / play) tennis at the moment.", a: /aren't playing|are not playing/i, tip: "aren't playing"}
   ],
   'practice': [
-    {q: "Hi! Tell me about yourself. What do you do?", a: /.+/i, tip: "I work in... / I study..."},
+    {q: "Hi! Tell me about yourself. What do you do?", a: /.+/i, tip: "I work in..."},
     {q: "What are you doing right now?", a: /.+/i, tip: "I'm learning English."},
-    {q: "Describe one person you know using a personality adjective.", a: /.+/i, tip: "My friend is very generous."}
+    {q: "Describe one person you know using a personality adjective.", a: /.+/i, tip: "My friend is generous."}
   ]
 };
 
-let currentLesson = null;
-let i = 0;
-const qEl = document.getElementById('question');
-const fb = document.getElementById('feedback');
-const inp = document.getElementById('answer');
-const prog = document.getElementById('prog');
-const dialogue = document.getElementById('dialogue');
-const menu = document.getElementById('menu');
+let currentLesson = null, i = 0, freeHistory = [];
 
-function startLesson(id) {
+function $(id){ return document.getElementById(id); }
+function show(el){ el.style.display = 'block'; }
+function hide(el){ el.style.display = 'none'; }
+
+function showMainMenu(){
+  hide($('dialogue')); hide($('freeTalk')); hide($('lessonsMenu'));
+  show($('menu'));
+  $('settings').classList.remove('open');
+}
+function showLessons(){
+  hide($('menu')); show($('lessonsMenu'));
+}
+function showFreeTalk(){
+  hide($('menu')); show($('freeTalk'));
+  freeHistory = [];
+  $('avaReply').textContent = 'Выбери тему или напиши что-нибудь на английском.';
+}
+
+function loadSettings(){
+  $('openaiKey').value = localStorage.getItem(LS.openai) || '';
+  $('elevenKey').value = localStorage.getItem(LS.eleven) || '';
+  $('claudeKey').value = localStorage.getItem(LS.claude) || '';
+  $('elevenVoice').value = localStorage.getItem(LS.voice) || 'EXAVITQu4vr4xnSDxMaL';
+  $('elevenSpeed').value = localStorage.getItem(LS.speed) || '0.85';
+}
+function saveSettings(){
+  localStorage.setItem(LS.openai, $('openaiKey').value.trim());
+  localStorage.setItem(LS.eleven, $('elevenKey').value.trim());
+  localStorage.setItem(LS.claude, $('claudeKey').value.trim());
+  localStorage.setItem(LS.voice, $('elevenVoice').value);
+  localStorage.setItem(LS.speed, $('elevenSpeed').value);
+  $('settingsMsg').textContent = 'Сохранено';
+  setTimeout(() => $('settingsMsg').textContent = '', 2000);
+}
+function clearSettings(){
+  Object.values(LS).forEach(k => localStorage.removeItem(k));
+  loadSettings();
+  $('settingsMsg').textContent = 'Очищено';
+}
+
+$('settingsBtn').onclick = () => $('settings').classList.toggle('open');
+$('saveKeys').onclick = saveSettings;
+$('clearKeys').onclick = clearSettings;
+loadSettings();
+
+function startLesson(id){
   currentLesson = lessons[id];
   i = 0;
-  menu.style.display = 'none';
-  dialogue.style.display = 'block';
-  show(0);
+  hide($('lessonsMenu'));
+  show($('dialogue'));
+  showQuestion();
 }
-
-function show(n) {
-  const q = currentLesson[n];
-  qEl.textContent = q.q;
-  fb.style.display = 'none';
-  inp.value = '';
-  prog.textContent = 'Question ' + (n+1) + ' of ' + currentLesson.length;
+function showQuestion(){
+  const q = currentLesson[i];
+  $('question').textContent = q.q;
+  $('feedback').style.display = 'none';
+  $('answer').value = '';
+  $('prog').textContent = `Вопрос ${i+1} из ${currentLesson.length}`;
+  speak(q.q);
 }
-
-function check() {
-  const v = inp.value.trim();
+function checkLesson(){
+  const v = $('answer').value.trim();
   if (!v) return;
   const cur = currentLesson[i];
-  if (cur.a.test(v)) {
-    fb.className = 'ok';
-    fb.textContent = 'Correct!';
-    fb.style.display = 'block';
+  if (cur.a.test(v)){
+    $('feedback').className = 'ok';
+    $('feedback').textContent = 'Correct!';
+    $('feedback').style.display = 'block';
     setTimeout(() => {
       i++;
-      if (i < currentLesson.length) show(i);
+      if (i < currentLesson.length) showQuestion();
       else {
-        qEl.textContent = 'Great job! Lesson finished.';
-        fb.innerHTML = '<button onclick="location.reload()" style="margin-top:8px;padding:8px 12px;border:none;border-radius:8px;background:#38bdf8;color:#0f172a">Back to menu</button>';
-        prog.textContent = 'Done';
+        $('question').textContent = 'Отлично! Урок закончен.';
+        $('feedback').innerHTML = '<button onclick="showMainMenu()" style="margin-top:8px;padding:8px 14px;border:none;border-radius:8px;background:#38bdf8;color:#0f172a;font-weight:600">В меню</button>';
+        $('prog').textContent = 'Done';
       }
-    }, 800);
+    }, 700);
   } else {
-    fb.className = 'fix';
-    fb.innerHTML = 'Try again. Tip: ' + cur.tip;
-    fb.style.display = 'block';
+    $('feedback').className = 'fix';
+    $('feedback').innerHTML = 'Почти. Подсказка: ' + cur.tip;
+    $('feedback').style.display = 'block';
+    speak('Try again. ' + cur.tip);
+  }
+}
+$('send').onclick = checkLesson;
+$('answer').onkeydown = e => { if (e.key === 'Enter') checkLesson(); };
+
+// Free talk with Claude
+document.querySelectorAll('#topicBtns button').forEach(btn => {
+  btn.onclick = () => startFreeTopic(btn.dataset.topic);
+});
+function startFreeTopic(topic){
+  freeHistory = [];
+  const msg = `Let's talk about ${topic}. Ask me a simple question.`;
+  sendToClaude(msg, true);
+}
+$('freeSend').onclick = () => {
+  const text = $('freeInput').value.trim();
+  if (!text) return;
+  $('freeInput').value = '';
+  sendToClaude(text, false);
+};
+$('freeInput').onkeydown = e => { if (e.key === 'Enter') $('freeSend').click(); };
+
+async function sendToClaude(userText, isStart){
+  const key = localStorage.getItem(LS.claude);
+  if (!key){
+    $('avaReply').textContent = 'Сначала вставь ключ Claude в настройках (шестерёнка).';
+    return;
+  }
+  $('avaReply').textContent = 'Ава думает...';
+  freeHistory.push({role: 'user', content: userText});
+
+  const system = `You are Ava, a friendly English teacher for a pre-intermediate Russian-speaking student. 
+Keep replies short (1-3 sentences). Ask follow-up questions. 
+If the student makes a grammar or vocabulary mistake, gently correct it and briefly explain why (in simple English or mixed). 
+Then continue the conversation naturally.`;
+
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-api-key': key,
+        'anthropic-version': '2023-06-01'
+      },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 300,
+        system: system,
+        messages: freeHistory
+      })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error?.message || 'API error');
+    const reply = data.content?.[0]?.text || 'Sorry, I could not answer.';
+    freeHistory.push({role: 'assistant', content: reply});
+    $('avaReply').textContent = reply;
+    speak(reply);
+  } catch (e) {
+    $('avaReply').textContent = 'Ошибка: ' + e.message;
   }
 }
 
-document.getElementById('send').onclick = check;
-document.getElementById('back').onclick = () => location.reload();
-inp.addEventListener('keydown', e => { if (e.key === 'Enter') check(); });
+// ElevenLabs TTS
+function speak(text){
+  const key = localStorage.getItem(LS.eleven);
+  if (!key || !text) return;
+  const voice = localStorage.getItem(LS.voice) || 'EXAVITQu4vr4xnSDxMaL';
+  const speed = parseFloat(localStorage.getItem(LS.speed) || '0.85');
+  fetch(`https://api.elevenlabs.io/v1/text-to-speech/${voice}`, {
+    method: 'POST',
+    headers: {
+      'Accept': 'audio/mpeg',
+      'Content-Type': 'application/json',
+      'xi-api-key': key
+    },
+    body: JSON.stringify({
+      text: text,
+      model_id: 'eleven_multilingual_v2',
+      voice_settings: {stability: 0.5, similarity_boost: 0.75, speed: speed}
+    })
+  }).then(r => r.ok ? r.blob() : null).then(blob => {
+    if (!blob) return;
+    const url = URL.createObjectURL(blob);
+    const audio = new Audio(url);
+    audio.play().catch(() => {});
+  }).catch(() => {});
+}
+
+showMainMenu();
 </script>
 </body>
 </html>
