@@ -105,7 +105,42 @@ var MAX_MS=15000;
 var GRACE_MS=700;
 var SILENCE_MS=1800;
 var SILENCE_RMS=0.02;
-function speak(t){try{var u=new SpeechSynthesisUtterance(t);u.lang='en-US';u.rate=0.9;window.speechSynthesis.cancel();window.speechSynthesis.speak(u);}catch(e){}}
+var currentUtterance=null;
+var unlockUtterance=null;
+var cachedVoices=[];
+function cacheVoices(){
+  try{
+    var list=window.speechSynthesis.getVoices()||[];
+    if(list.length)cachedVoices=list;
+  }catch(e){}
+}
+try{
+  cacheVoices();
+  window.speechSynthesis.addEventListener('voiceschanged',cacheVoices);
+}catch(e){}
+function preferredVoice(){
+  var voices=cachedVoices.length?cachedVoices:[];
+  if(!voices.length){
+    try{voices=window.speechSynthesis.getVoices()||[];}catch(e){voices=[];}
+  }
+  var n,fallback=null;
+  for(n=0;n<voices.length;n++){
+    if(voices[n].lang==='en-US')return voices[n];
+    if(!fallback&&String(voices[n].lang||'').indexOf('en')===0)fallback=voices[n];
+  }
+  return fallback;
+}
+function speak(t){
+  try{
+    var u=new SpeechSynthesisUtterance(t);
+    u.lang='en-US';
+    u.rate=0.9;
+    var voice=preferredVoice();
+    if(voice)u.voice=voice;
+    currentUtterance=u;
+    window.speechSynthesis.speak(currentUtterance);
+  }catch(e){}
+}
 function show(n){qEl.textContent=questions[n].q;fb.style.display='none';inp.value='';inp.focus();prog.textContent='Question '+(n+1)+' of '+questions.length;speak(questions[n].q);}
 function check(v){var cur=questions[i];if(cur.a.test(v)){fb.className='ok';fb.textContent='Correct! Great job.';fb.style.display='block';setTimeout(function(){i++;if(i<questions.length)show(i);else{qEl.textContent='Excellent! You finished the dialogue. Reload the page to practice again.';btn.disabled=true;mic.disabled=true;prog.textContent='Done';}},1200);}else{fb.className='fix';fb.innerHTML='Almost! Try again.<br>Tip: '+cur.tip;fb.style.display='block';speak('Try again. '+cur.tip);}}
 btn.addEventListener('click',function(){var v=inp.value.trim();if(!v)return;check(v);});
@@ -347,10 +382,10 @@ var dialogue=document.getElementById('dialogue');
 startBtn.addEventListener('click',function(){
   try{
     window.speechSynthesis.cancel();
-    var unlock=new SpeechSynthesisUtterance(' ');
-    unlock.volume=0;
-    unlock.lang='en-US';
-    window.speechSynthesis.speak(unlock);
+    unlockUtterance=new SpeechSynthesisUtterance(' ');
+    unlockUtterance.volume=0;
+    unlockUtterance.lang='en-US';
+    window.speechSynthesis.speak(unlockUtterance);
   }catch(e){}
   startBtn.style.display='none';
   dialogue.style.display='block';
