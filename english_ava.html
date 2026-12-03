@@ -4,792 +4,120 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#0f172a">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Ava">
-<link rel="manifest" href="manifest.json">
-<link rel="apple-touch-icon" href="icon-192.png">
-<title>English Ava</title>
+<title>English Ava — Unit 1</title>
 <style>
 body{margin:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#0f172a;color:#e2e8f0;display:flex;flex-direction:column;align-items:center;min-height:100vh;padding:12px}
 .card{width:100%;max-width:420px;background:#1e293b;border-radius:16px;padding:16px;box-shadow:0 8px 32px rgba(0,0,0,.4);position:relative;box-sizing:border-box}
-.avatar{width:120px;height:120px;border-radius:50%;object-fit:cover;margin:0 auto 12px;display:block;border:3px solid #38bdf8}
+.avatar{width:100px;height:100px;border-radius:50%;object-fit:cover;margin:0 auto 12px;display:block;border:3px solid #38bdf8}
 h1{font-size:20px;margin:0 0 4px;text-align:center}
 .sub{font-size:13px;color:#94a3b8;text-align:center;margin-bottom:16px}
+#menu button,#startLesson{width:100%;margin-bottom:8px;padding:12px;border-radius:10px;border:none;background:#334155;color:#e2e8f0;font-size:16px;cursor:pointer;text-align:left}
+#menu button:hover,#startLesson:hover{background:#475569}
 #question{font-size:17px;line-height:1.5;min-height:52px;margin-bottom:12px;padding:12px;background:#0f172a;border-radius:10px}
 .row{display:flex;gap:8px;margin-bottom:10px}
 input{flex:1;box-sizing:border-box;padding:12px;border-radius:10px;border:1px solid #334155;background:#0f172a;color:#e2e8f0;font-size:16px}
-#mic{width:48px;padding:0;border-radius:10px;border:none;background:#38bdf8;color:#0f172a;font-size:20px;cursor:pointer;flex-shrink:0}
-#mic.rec{background:#ef4444;color:#fff}
-#mic:disabled{opacity:.5;cursor:default}
 #send{width:100%;padding:12px;border-radius:10px;border:none;background:#38bdf8;color:#0f172a;font-size:16px;font-weight:600;cursor:pointer}
-#send:disabled{opacity:.5}
 #feedback{margin-top:12px;font-size:14px;line-height:1.5;padding:10px;border-radius:10px;display:none}
 .ok{background:#14532d;color:#bbf7d0}
 .fix{background:#713f12;color:#fde68a}
 .prog{font-size:12px;color:#64748b;text-align:center;margin-top:10px}
-#settingsBtn{position:absolute;top:12px;right:12px;width:36px;height:36px;border:none;border-radius:10px;background:#334155;color:#e2e8f0;font-size:18px;cursor:pointer;line-height:36px;padding:0}
-#a2hs{display:none;position:relative;margin:0 0 12px;padding:10px 36px 10px 12px;background:#0f172a;border:1px solid #38bdf8;border-radius:10px;font-size:13px;line-height:1.45;color:#e2e8f0}
-#a2hs.show{display:block}
-#a2hsDismiss{position:absolute;top:4px;right:4px;width:28px;height:28px;border:none;border-radius:8px;background:transparent;color:#94a3b8;font-size:16px;cursor:pointer}
-#settings{display:none;margin:0 0 12px;padding:12px;background:#0f172a;border-radius:10px}
-#settings.open{display:block}
-#settings label{display:block;font-size:13px;color:#94a3b8;margin-bottom:6px}
-#settings input{width:100%;margin-bottom:8px}
-.settings-actions{display:flex;gap:8px;margin-bottom:8px}
-.settings-actions button{flex:1;padding:10px;border-radius:10px;border:none;font-size:14px;font-weight:600;cursor:pointer}
-#saveKey{background:#38bdf8;color:#0f172a}
-#clearKey{background:#334155;color:#e2e8f0}
-.privacy{font-size:12px;color:#fde68a;line-height:1.45;margin:0}
-#status{display:none;margin:0 0 10px;font-size:13px;line-height:1.45}
-#status.show{display:block}
-#status.rec{color:#fca5a5}
-#status.wait{color:#94a3b8}
-#status.err{color:#fde68a;background:#713f12;padding:8px;border-radius:10px}
-#settingsMsg{font-size:12px;margin:0 0 8px;min-height:0;color:#bbf7d0}
-#startBtn{width:100%;padding:14px;border-radius:10px;border:none;background:#38bdf8;color:#0f172a;font-size:18px;font-weight:600;cursor:pointer}
+#settingsBtn{position:absolute;top:12px;right:12px;width:36px;height:36px;border:none;border-radius:10px;background:#334155;color:#e2e8f0;font-size:18px;cursor:pointer}
 #dialogue{display:none}
-#debugLog{display:none;margin-top:12px;padding:8px;background:#020617;border-radius:8px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:10px;line-height:1.4;color:#86efac;white-space:pre-wrap;word-break:break-word;max-height:160px;overflow:auto}
-#settings select{width:100%;margin-bottom:8px;padding:12px;border-radius:10px;border:1px solid #334155;background:#0f172a;color:#e2e8f0;font-size:16px;box-sizing:border-box}
-#saveElevenKey{background:#38bdf8;color:#0f172a}
-#clearElevenKey{background:#334155;color:#e2e8f0}
-#elevenMsg{font-size:12px;margin:0 0 8px;min-height:0;color:#bbf7d0}
 </style>
 </head>
 <body>
 <div class="card">
-<button type="button" id="settingsBtn" title="Настройки" aria-label="Настройки">&#9881;</button>
-<div id="a2hs" role="note">
-Чтобы установить приложение, нажмите кнопку «Поделиться», затем «На экран «Домой»».
-<button type="button" id="a2hsDismiss" aria-label="Закрыть">&#10005;</button>
-</div>
+<button type="button" id="settingsBtn">&#9881;</button>
 <img class="avatar" src="ava_avatar.jpg" alt="Ava">
 <h1>Ava</h1>
-<div class="sub">English practice · elementary · voice or typing</div>
-<div id="settings">
-<label for="apiKey">Ключ OpenAI API</label>
-<input id="apiKey" type="password" autocomplete="off" spellcheck="false" placeholder="sk-...">
-<div id="settingsMsg"></div>
-<div class="settings-actions">
-<button type="button" id="saveKey">Сохранить</button>
-<button type="button" id="clearKey">Удалить</button>
+<div class="sub">Solutions Pre-Intermediate · Unit 1</div>
+<div id="menu">
+  <button onclick="startLesson('1A')">1A · Personality adjectives</button>
+  <button onclick="startLesson('1B')">1B · Present simple & continuous</button>
+  <button onclick="startLesson('practice')">Practice dialogue</button>
 </div>
-<p class="privacy">Записанный голос отправляется на серверы OpenAI для распознавания речи. Ключ API хранится только на этом устройстве и используется лишь для запросов к OpenAI.</p>
-<label for="elevenKey">Ключ ElevenLabs API</label>
-<input id="elevenKey" type="password" autocomplete="off" spellcheck="false" placeholder="API key">
-<div id="elevenMsg"></div>
-<div class="settings-actions">
-<button type="button" id="saveElevenKey">Сохранить</button>
-<button type="button" id="clearElevenKey">Удалить</button>
-</div>
-<button type="button" id="resetProgress" style="width:100%;margin-bottom:8px;padding:10px;border-radius:10px;border:none;background:#713f12;color:#fde68a;font-size:14px;font-weight:600;cursor:pointer">Сбросить прогресс</button>
-<div id="resetMsg" style="font-size:12px;margin:0 0 8px;min-height:0;color:#bbf7d0"></div>
-<label for="elevenVoice">Голос ElevenLabs</label>
-<select id="elevenVoice">
-<option value="EXAVITQu4vr4xnSDxMaL">Sarah</option>
-<option value="FGY2WhTYpPnrIDTdsKH5">Laura</option>
-<option value="cgSgspJ2msm6clMCkdW9">Jessica</option>
-<option value="hpp4J3VqNfWAUOO0d1Us">Bella</option>
-<option value="XrExE9yKIg1WjnnlVkGX">Matilda</option>
-<option value="Xb7hH8MSUJpSbSDYk0k2">Alice</option>
-<option value="pFZP5JQG7iQjIQuC4Bku">Lily</option>
-</select>
-<label for="elevenSpeed">Скорость речи</label>
-<select id="elevenSpeed">
-<option value="0.7">0.7x</option>
-<option value="0.85" selected>0.85x</option>
-<option value="1">1x</option>
-<option value="1.2">1.2x</option>
-</select>
-<p class="privacy">Текст вопросов отправляется в ElevenLabs для озвучки. Ключ хранится только на этом устройстве.</p>
-</div>
-<button type="button" id="startBtn">Начать / Start</button>
 <div id="dialogue">
-<div id="question">Hi! I am Ava. What is your name?</div>
-<div class="row">
-<input id="answer" placeholder="Type or tap the mic..." autocomplete="off" enterkeyhint="send" disabled>
-<button type="button" id="mic" title="Voice input" disabled>&#127908;</button>
+  <div id="question"></div>
+  <div class="row"><input id="answer" placeholder="Your answer..."></div>
+  <button id="send">Send</button>
+  <div id="feedback"></div>
+  <div class="prog" id="prog"></div>
+  <button id="back" style="margin-top:12px;width:100%;padding:10px;border:none;border-radius:10px;background:#334155;color:#e2e8f0">← Back to menu</button>
 </div>
-<div id="status"></div>
-<button type="button" id="send" disabled>Send</button>
-<div id="feedback"></div>
-<div class="prog" id="prog"></div>
-</div>
-<div id="debugLog"></div>
 </div>
 <script>
-var questions=[
-{q:"Hi! I am Ava. What is your name?",a:/my name is|i am|i'm/i,tip:"Say: My name is Anton."},
-{q:"Nice to meet you, Anton! How are you today?",a:/i am|i'm|fine|good|okay|great/i,tip:"Say: I am fine, thank you."},
-{q:"What do you do? Do you work or study?",a:/work|study|i am a/i,tip:"Say: I work in construction. or I study English."},
-{q:"Where are you from?",a:/i am from|i'm from/i,tip:"Say: I am from Russia."},
-{q:"What do you like to do in your free time?",a:/i like|i love/i,tip:"Say: I like playing tennis."}
-];
-var i=0;
-var qEl=document.getElementById('question'),fb=document.getElementById('feedback'),inp=document.getElementById('answer'),btn=document.getElementById('send'),mic=document.getElementById('mic'),prog=document.getElementById('prog');
-var statusEl=document.getElementById('status');
-var settingsEl=document.getElementById('settings');
-var settingsBtn=document.getElementById('settingsBtn');
-var apiKeyInput=document.getElementById('apiKey');
-var settingsMsg=document.getElementById('settingsMsg');
-var KEY_LS='englishAva.openaiKey';
-var ELEVEN_KEY_LS='englishAva.elevenKey';
-var ELEVEN_VOICE_LS='englishAva.elevenVoice';
-var ELEVEN_SPEED_LS='englishAva.elevenSpeed';
-var DEFAULT_ELEVEN_VOICE='EXAVITQu4vr4xnSDxMaL';
-var DEFAULT_ELEVEN_SPEED=0.85;
-var A2HS_LS='englishAva.a2hsDismissed';
-var PROGRESS_LS='englishAva.progress';
-var MAX_MS=15000;
-var GRACE_MS=700;
-var SILENCE_MS=1800;
-var SILENCE_RMS=0.02;
-var currentUtterance=null;
-var unlockUtterance=null;
-var cachedVoices=[];
-function nowStamp(){
-  var d=new Date();
-  function pad(n,w){n=String(n);while(n.length<w)n='0'+n;return n;}
-  return pad(d.getHours(),2)+':'+pad(d.getMinutes(),2)+':'+pad(d.getSeconds(),2)+'.'+pad(d.getMilliseconds(),3);
-}
-function dbg(msg){
-  var el=document.getElementById('debugLog');
-  if(!el)return;
-  var lines=(el.textContent||'').split('\n').filter(function(x){return x;});
-  lines.push(nowStamp()+' '+msg);
-  if(lines.length>10)lines=lines.slice(-10);
-  el.textContent=lines.join('\n');
-}
-function voicePreview(voices){
-  voices=voices||[];
-  var parts=[],n=Math.min(3,voices.length),i;
-  for(i=0;i<n;i++)parts.push((voices[i].name||'?')+'/'+(voices[i].lang||'?'));
-  return 'len='+voices.length+(parts.length?' first='+parts.join(', '):'');
-}
-function synthState(){
-  try{
-    if(!window.speechSynthesis)return 'speechSynthesis=undefined';
-    var s=window.speechSynthesis;
-    return 'speaking='+s.speaking+' pending='+s.pending+' paused='+s.paused;
-  }catch(e){
-    return 'state-error='+(e&&e.message?e.message:e);
-  }
-}
-function attachUttLog(u,label){
-  u.onstart=function(){dbg(label+' onstart');};
-  u.onend=function(){dbg(label+' onend');};
-  u.onerror=function(e){dbg(label+' onerror '+(e&&e.error?e.error:e));};
-}
-function cacheVoices(){
-  try{
-    if(!window.speechSynthesis){dbg('voices loaded: speechSynthesis undefined');return [];}
-    var list=window.speechSynthesis.getVoices()||[];
-    if(list.length)cachedVoices=list;
-    dbg('voices loaded '+voicePreview(list.length?list:cachedVoices));
-    return list;
-  }catch(e){
-    dbg('getVoices error: '+(e&&e.message?e.message:e));
-    return [];
-  }
-}
-try{
-  cacheVoices();
-  if(window.speechSynthesis){
-    window.speechSynthesis.addEventListener('voiceschanged',function(){
-      dbg('voiceschanged fired');
-      cacheVoices();
-    });
-  }
-}catch(e){
-  dbg('voices init error: '+(e&&e.message?e.message:e));
-}
-function preferredVoice(){
-  var voices=cachedVoices.length?cachedVoices:[];
-  if(!voices.length){
-    try{voices=window.speechSynthesis.getVoices()||[];}catch(e){voices=[];}
-  }
-  var n,fallback=null;
-  for(n=0;n<voices.length;n++){
-    if(voices[n].lang==='en-US')return voices[n];
-    if(!fallback&&String(voices[n].lang||'').indexOf('en')===0)fallback=voices[n];
-  }
-  return fallback;
-}
-function speakBrowser(t,reason){
-  if(reason)dbg('ElevenLabs fallback: '+reason);
-  try{
-    if(!window.speechSynthesis){
-      dbg('speak: speechSynthesis undefined');
-      return;
-    }
-    var u=new SpeechSynthesisUtterance(t);
-    u.lang='en-US';
-    var rate=0.9*getElevenSpeed();
-    if(rate<0.5)rate=0.5;
-    if(rate>1.5)rate=1.5;
-    u.rate=rate;
-    u.volume=1;
-    var voice=preferredVoice();
-    if(voice)u.voice=voice;
-    currentUtterance=u;
-    attachUttLog(u,'speak');
-    dbg('before speak text='+JSON.stringify(t)+' lang='+u.lang+' rate='+u.rate+' volume='+u.volume+' voice='+(voice&&voice.name?voice.name:'default')+' speed='+getElevenSpeed());
-    setTimeout(function(){
-      try{
-        if(window.speechSynthesis.paused){
-          window.speechSynthesis.resume();
-          dbg('resume() before speak');
-        }
-        window.speechSynthesis.speak(currentUtterance);
-        dbg('after speak '+synthState());
-      }catch(e){
-        dbg('speak timeout error: '+(e&&e.message?e.message:e)+' '+synthState());
-      }
-    },0);
-  }catch(e){
-    dbg('speak error: '+(e&&e.message?e.message:e)+' '+synthState());
-  }
-}
-var elevenAudio=null;
-var elevenCache={};
-var elevenListenersBound=false;
-var SILENT_MP3='data:audio/mpeg;base64,SUQzBAAAAAAAIlRTU0UAAAAOAAADTGF2ZjYxLjcuMTAzAAAAAAAAAAAAAAD/+0DAAAAAAAAAAAAAAAAAAAAAAABJbmZvAAAADwAAAAMAAAHuAJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlMrKysrKysrKysrKysrKysrKysrKysrKysrKysrKysrKyv///////////////////////////////////////////wAAAABMYXZjNjEuMTkAAAAAAAAAAAAAAAAkAqMAAAAAAAAB7idaP3AAAAAAAP/7EMQAA8AAAaQAAAAgAAA0gAAABExBTUUzLjEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//sQxCmDwAABpAAAACAAADSAAAAEVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVX/+xDEUwPAAAGkAAAAIAAANIAAAARVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVQ==';
-function getElevenKey(){return (localStorage.getItem(ELEVEN_KEY_LS)||'').trim();}
-function getElevenVoice(){return (localStorage.getItem(ELEVEN_VOICE_LS)||DEFAULT_ELEVEN_VOICE).trim()||DEFAULT_ELEVEN_VOICE;}
-function getElevenSpeed(){
-  var n=parseFloat((localStorage.getItem(ELEVEN_SPEED_LS)||'').trim());
-  if(!isFinite(n))n=DEFAULT_ELEVEN_SPEED;
-  if(n<0.7)n=0.7;
-  if(n>1.2)n=1.2;
-  return n;
-}
-function elevenCacheKey(t){return getElevenVoice()+'|'+getElevenSpeed()+'|'+t;}
-function ensureElevenAudio(){
-  if(elevenAudio)return elevenAudio;
-  elevenAudio=new Audio();
-  elevenAudio.preload='auto';
-  elevenAudio.playsInline=true;
-  if(!elevenListenersBound){
-    elevenListenersBound=true;
-    elevenAudio.addEventListener('play',function(){dbg('audio play');});
-    elevenAudio.addEventListener('playing',function(){dbg('audio playing');});
-    elevenAudio.addEventListener('ended',function(){dbg('audio ended');});
-    elevenAudio.addEventListener('error',function(){
-      var err=elevenAudio&&elevenAudio.error;
-      var msg=err?(err.code+(err.message?' '+err.message:'')):'unknown';
-      dbg('audio error '+msg);
-    });
-  }
-  return elevenAudio;
-}
-function unlockElevenAudio(){
-  var audio=ensureElevenAudio();
-  try{
-    audio.src=SILENT_MP3;
-    var p=audio.play();
-    if(p&&p.then){
-      p.then(function(){
-        try{audio.pause();audio.currentTime=0;}catch(e){}
-        dbg('audio unlocked');
-      }).catch(function(e){
-        dbg('audio unlock play() rejected: '+(e&&e.message?e.message:e));
-      });
-    }else{
-      try{audio.pause();}catch(e){}
-      dbg('audio unlock play() no promise');
-    }
-  }catch(e){
-    dbg('audio unlock error: '+(e&&e.message?e.message:e));
-  }
-}
-function playElevenUrl(url){
-  var audio=ensureElevenAudio();
-  try{
-    try{audio.pause();}catch(e){}
-    audio.src=url;
-    var p=audio.play();
-    if(p&&p.then){
-      p.then(function(){dbg('audio play() resolved');})
-       .catch(function(e){dbg('audio play() rejected: '+(e&&e.message?e.message:e));});
-    }
-  }catch(e){
-    dbg('audio play error: '+(e&&e.message?e.message:e));
-  }
-}
-function elevenErrorMessage(status,txt){
-  var msg='HTTP '+status;
-  try{
-    var j=JSON.parse(txt);
-    var d=j&&j.detail;
-    if(typeof d==='string')msg+=' '+d;
-    else if(d&&d.message)msg+=' '+d.message;
-    else if(j&&j.message)msg+=' '+j.message;
-  }catch(e){}
-  return msg;
-}
-function speakElevenLabs(t,key){
-  var voiceId=getElevenVoice();
-  var speed=getElevenSpeed();
-  dbg('ElevenLabs request start voice='+voiceId+' speed='+speed+' chars='+t.length);
-  fetch('https://api.elevenlabs.io/v1/text-to-speech/'+encodeURIComponent(voiceId),{
-    method:'POST',
-    headers:{
-      'Accept':'audio/mpeg',
-      'Content-Type':'application/json',
-      'xi-api-key':key
-    },
-    body:JSON.stringify({
-      text:t,
-      model_id:'eleven_multilingual_v2',
-      voice_settings:{stability:0.5,similarity_boost:0.75,style:0.0,use_speaker_boost:true,speed:speed}
-    })
-  }).then(function(res){
-    dbg('ElevenLabs HTTP '+res.status+' '+(res.headers.get('content-type')||''));
-    if(!res.ok){
-      return res.text().then(function(txt){
-        speakBrowser(t,elevenErrorMessage(res.status,txt));
-      });
-    }
-    return res.blob().then(function(blob){
-      dbg('ElevenLabs bytes='+blob.size+' type='+(blob.type||'audio/mpeg'));
-      if(!blob.size){
-        speakBrowser(t,'empty audio body');
-        return;
-      }
-      var url=URL.createObjectURL(blob);
-      elevenCache[elevenCacheKey(t)]=url;
-      playElevenUrl(url);
-    });
-  }).catch(function(e){
-    speakBrowser(t,'network '+(e&&e.message?e.message:e));
-  });
-}
-function speak(t){
-  var key=getElevenKey();
-  if(!key){
-    speakBrowser(t,'no ElevenLabs key');
-    return;
-  }
-  if(elevenCache[elevenCacheKey(t)]){
-    dbg('ElevenLabs cache hit voice='+getElevenVoice()+' speed='+getElevenSpeed());
-    playElevenUrl(elevenCache[elevenCacheKey(t)]);
-    return;
-  }
-  speakElevenLabs(t,key);
-}
-function saveProgress(){
-  try{localStorage.setItem(PROGRESS_LS, String(i));}catch(e){}
-}
-function show(n){
-  i = n;
-  saveProgress();
-  qEl.textContent=questions[n].q;
-  fb.style.display='none';
-  inp.value='';
-  inp.focus();
-  prog.textContent='Question '+(n+1)+' of '+questions.length;
-  speak(questions[n].q);
-}
-function check(v){
-  var cur=questions[i];
-  if(cur.a.test(v)){
-    fb.className='ok';
-    fb.textContent='Correct! Great job.';
-    fb.style.display='block';
-    setTimeout(function(){
-      i++;
-      if(i<questions.length){
-        show(i);
-      }else{
-        qEl.textContent='Отлично! Ты прошёл весь диалог.';
-        fb.className='ok';
-        fb.innerHTML='Хочешь пройти ещё раз?<br><button id="restartBtn" style="margin-top:10px;padding:10px 16px;border:none;border-radius:10px;background:#38bdf8;color:#0f172a;font-weight:600;cursor:pointer">Начать заново</button>';
-        fb.style.display='block';
-        btn.disabled=true;
-        mic.disabled=true;
-        prog.textContent='Done';
-        saveProgress();
-        speak('Excellent! You finished the dialogue.');
-        document.getElementById('restartBtn').onclick=function(){
-          localStorage.removeItem(PROGRESS_LS);
-          location.reload();
-        };
-      }
-    },1200);
-  }else{
-    fb.className='fix';
-    fb.innerHTML='Almost! Try again.<br>Tip: '+cur.tip;
-    fb.style.display='block';
-    speak('Try again. '+cur.tip);
-  }
-}
-btn.addEventListener('click',function(){var v=inp.value.trim();if(!v)return;check(v);});
-function setStatus(text,kind){
-  if(!text){statusEl.className='';statusEl.textContent='';statusEl.style.display='none';return;}
-  statusEl.className='show'+(kind?' '+kind:'');
-  statusEl.textContent=text;
-  statusEl.style.display='block';
-}
-function getApiKey(){return (localStorage.getItem(KEY_LS)||'').trim();}
-var elevenKeyInput=document.getElementById('elevenKey');
-var elevenVoiceSel=document.getElementById('elevenVoice');
-var elevenSpeedSel=document.getElementById('elevenSpeed');
-var elevenMsg=document.getElementById('elevenMsg');
-function syncSpeedSelect(){
-  var s=String(getElevenSpeed());
-  var found=false,n;
-  for(n=0;n<elevenSpeedSel.options.length;n++){
-    if(elevenSpeedSel.options[n].value===s || parseFloat(elevenSpeedSel.options[n].value)===getElevenSpeed()){
-      elevenSpeedSel.selectedIndex=n;found=true;break;
-    }
-  }
-  if(!found)elevenSpeedSel.value='0.85';
-}
-function syncVoiceSelect(){
-  var id=getElevenVoice();
-  var found=false,n;
-  for(n=0;n<elevenVoiceSel.options.length;n++){
-    if(elevenVoiceSel.options[n].value===id){found=true;break;}
-  }
-  if(!found){
-    var opt=document.createElement('option');
-    opt.value=id;opt.textContent=id;
-    elevenVoiceSel.appendChild(opt);
-  }
-  elevenVoiceSel.value=id;
-}
-function openSettings(open){
-  if(open===undefined)open=!settingsEl.classList.contains('open');
-  settingsEl.classList.toggle('open',open);
-  settingsMsg.textContent='';
-  elevenMsg.textContent='';
-  if(open){
-    apiKeyInput.value=getApiKey();
-    elevenKeyInput.value=getElevenKey();
-    syncVoiceSelect();
-    syncSpeedSelect();
-    apiKeyInput.focus();
-  }
-}
-settingsBtn.addEventListener('click',function(){openSettings();});
-document.getElementById('saveKey').addEventListener('click',function(){
-  var key=apiKeyInput.value.trim();
-  if(!key){settingsMsg.style.color='#fde68a';settingsMsg.textContent='Введите ключ API.';return;}
-  localStorage.setItem(KEY_LS,key);
-  settingsMsg.style.color='#bbf7d0';
-  settingsMsg.textContent='Ключ сохранён на этом устройстве.';
-});
-document.getElementById('clearKey').addEventListener('click',function(){
-  localStorage.removeItem(KEY_LS);
-  apiKeyInput.value='';
-  settingsMsg.style.color='#bbf7d0';
-  settingsMsg.textContent='Ключ удалён.';
-});
-document.getElementById('saveElevenKey').addEventListener('click',function(){
-  var key=elevenKeyInput.value.trim();
-  if(!key){elevenMsg.style.color='#fde68a';elevenMsg.textContent='Введите ключ ElevenLabs.';return;}
-  localStorage.setItem(ELEVEN_KEY_LS,key);
-  localStorage.setItem(ELEVEN_VOICE_LS,elevenVoiceSel.value||DEFAULT_ELEVEN_VOICE);
-  localStorage.setItem(ELEVEN_SPEED_LS,elevenSpeedSel.value||String(DEFAULT_ELEVEN_SPEED));
-  elevenCache={};
-  elevenMsg.style.color='#bbf7d0';
-  elevenMsg.textContent='Ключ ElevenLabs сохранён на этом устройстве.';
-});
-document.getElementById('clearElevenKey').addEventListener('click',function(){
-  localStorage.removeItem(ELEVEN_KEY_LS);
-  elevenKeyInput.value='';
-  elevenCache={};
-  elevenMsg.textContent='Ключ ElevenLabs удалён.';
-});
-document.getElementById('resetProgress').addEventListener('click',function(){
-  localStorage.removeItem(PROGRESS_LS);
+const lessons = {
+  '1A': [
+    {q: "What adjective describes a person who always helps others?", a: /generous|kind/i, tip: "generous"},
+    {q: "A person who never does any work is...", a: /lazy/i, tip: "lazy"},
+    {q: "If someone is always rude, we can say they are...", a: /impolite|rude/i, tip: "rude or impolite"},
+    {q: "Describe yourself in one personality adjective.", a: /.+/i, tip: "Any adjective: confident, quiet, funny..."}
+  ],
+  '1B': [
+    {q: "I _____ (work) in construction. (present simple)", a: /work/i, tip: "work"},
+    {q: "She _____ (study) English every day.", a: /studies/i, tip: "studies"},
+    {q: "Right now I _____ (learn) English with Ava. (present continuous)", a: /am learning|\'m learning/i, tip: "am learning"},
+    {q: "They _____ (not / play) tennis at the moment.", a: /aren\'t playing|are not playing/i, tip: "aren't playing"}
+  ],
+  'practice': [
+    {q: "Hi! Tell me about yourself. What do you do?", a: /.+/i, tip: "I work in... / I study..."},
+    {q: "What are you doing right now?", a: /.+/i, tip: "I'm learning English."},
+    {q: "Describe one person you know using a personality adjective.", a: /.+/i, tip: "My friend is very generous."}
+  ]
+};
+
+let currentLesson = null;
+let i = 0;
+const qEl = document.getElementById('question');
+const fb = document.getElementById('feedback');
+const inp = document.getElementById('answer');
+const prog = document.getElementById('prog');
+const dialogue = document.getElementById('dialogue');
+const menu = document.getElementById('menu');
+
+function startLesson(id) {
+  currentLesson = lessons[id];
   i = 0;
-  document.getElementById('resetMsg').textContent='Прогресс сброшен. Начните заново.';
-  setTimeout(function(){ document.getElementById('resetMsg').textContent=''; }, 3000);
-});
-elevenVoiceSel.addEventListener('change',function(){
-  localStorage.setItem(ELEVEN_VOICE_LS,elevenVoiceSel.value||DEFAULT_ELEVEN_VOICE);
-  elevenCache={};
-});
-elevenSpeedSel.addEventListener('change',function(){
-  localStorage.setItem(ELEVEN_SPEED_LS,elevenSpeedSel.value||String(DEFAULT_ELEVEN_SPEED));
-});
-function isIos(){
-  var ua=navigator.userAgent||'';
-  if(/iPad|iPhone|iPod/.test(ua))return true;
-  return navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1;
+  menu.style.display = 'none';
+  dialogue.style.display = 'block';
+  show(0);
 }
-function isStandalone(){
-  if(window.navigator.standalone===true)return true;
-  return window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches;
+
+function show(n) {
+  const q = currentLesson[n];
+  qEl.textContent = q.q;
+  fb.style.display = 'none';
+  inp.value = '';
+  prog.textContent = 'Question ' + (n+1) + ' of ' + currentLesson.length;
 }
-(function setupA2hs(){
-  var banner=document.getElementById('a2hs');
-  if(!isIos()||isStandalone()||localStorage.getItem(A2HS_LS)==='1')return;
-  banner.classList.add('show');
-  document.getElementById('a2hsDismiss').addEventListener('click',function(){
-    localStorage.setItem(A2HS_LS,'1');
-    banner.classList.remove('show');
-  });
-})();
-function pickMimeType(){
-  if(typeof MediaRecorder==='undefined')return '';
-  var prefs=['audio/webm;codecs=opus','audio/webm','audio/mp4','audio/mp4;codecs=mp4a.40.2'];
-  for(var p=0;p<prefs.length;p++){
-    if(MediaRecorder.isTypeSupported(prefs[p]))return prefs[p];
-  }
-  return '';
-}
-function extForMime(mime){
-  mime=(mime||'').toLowerCase();
-  if(mime.indexOf('mp4')!==-1)return 'mp4';
-  if(mime.indexOf('aac')!==-1||mime.indexOf('m4a')!==-1)return 'm4a';
-  if(mime.indexOf('mpeg')!==-1||mime.indexOf('mp3')!==-1)return 'mp3';
-  if(mime.indexOf('ogg')!==-1)return 'ogg';
-  if(mime.indexOf('wav')!==-1)return 'wav';
-  return 'webm';
-}
-var mediaRecorder=null,recStream=null,recChunks=[],recTimer=null,silenceTimer=null,recAudioCtx=null,recAnalyser=null,recRaf=null,recording=false,transcribing=false,recMime='';
-function cleanupRecording(){
-  recording=false;
-  if(recTimer){clearTimeout(recTimer);recTimer=null;}
-  if(silenceTimer){clearTimeout(silenceTimer);silenceTimer=null;}
-  if(recRaf){cancelAnimationFrame(recRaf);recRaf=null;}
-  if(recStream){
-    try{recStream.getTracks().forEach(function(t){t.stop();});}catch(e){}
-    recStream=null;
-  }
-  if(recAudioCtx){
-    try{recAudioCtx.close();}catch(e){}
-    recAudioCtx=null;
-  }
-  recAnalyser=null;
-  mic.classList.remove('rec');
-  mic.textContent='\uD83C\uDFA4';
-}
-function startSilenceWatch(startedAt){
-  try{
-    recAudioCtx=new (window.AudioContext||window.webkitAudioContext)();
-    var source=recAudioCtx.createMediaStreamSource(recStream);
-    recAnalyser=recAudioCtx.createAnalyser();
-    recAnalyser.fftSize=2048;
-    source.connect(recAnalyser);
-    var data=new Float32Array(recAnalyser.fftSize);
-    var heardSpeech=false;
-    function rms(){
-      recAnalyser.getFloatTimeDomainData(data);
-      var sum=0,v;
-      for(var k=0;k<data.length;k++){
-        v=data[k];
-        sum+=v*v;
+
+function check() {
+  const v = inp.value.trim();
+  if (!v) return;
+  const cur = currentLesson[i];
+  if (cur.a.test(v)) {
+    fb.className = 'ok';
+    fb.textContent = 'Correct!';
+    fb.style.display = 'block';
+    setTimeout(() => {
+      i++;
+      if (i < currentLesson.length) show(i);
+      else {
+        qEl.textContent = 'Great job! Lesson finished.';
+        fb.innerHTML = '<button onclick="location.reload()" style="margin-top:8px;padding:8px 12px;border:none;border-radius:8px;background:#38bdf8;color:#0f172a">Back to menu</button>';
+        prog.textContent = 'Done';
       }
-      return Math.sqrt(sum/data.length);
-    }
-    function loop(){
-      recRaf=requestAnimationFrame(loop);
-      if(!recording)return;
-      var elapsed=Date.now()-startedAt;
-      if(elapsed<GRACE_MS)return;
-      var level=rms();
-      if(level>=SILENCE_RMS){
-        heardSpeech=true;
-        if(silenceTimer){clearTimeout(silenceTimer);silenceTimer=null;}
-      }else if(heardSpeech&&!silenceTimer){
-        silenceTimer=setTimeout(function(){stopRecording();},SILENCE_MS);
-      }
-    }
-    loop();
-  }catch(e){}
-}
-function startRecording(){
-  if(recording||transcribing)return;
-  if(!getApiKey()){
-    setStatus('Добавьте ключ OpenAI API в настройках.','err');
-    openSettings(true);
-    return;
-  }
-  if(typeof MediaRecorder==='undefined'||!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
-    setStatus('Запись звука не поддерживается в этом браузере. Введите ответ текстом.','err');
-    return;
-  }
-  recMime=pickMimeType();
-  recChunks=[];
-  navigator.mediaDevices.getUserMedia({audio:true,video:false}).then(function(stream){
-    recStream=stream;
-    var opts=recMime?{mimeType:recMime}:undefined;
-    try{
-      mediaRecorder=opts?new MediaRecorder(stream,opts):new MediaRecorder(stream);
-    }catch(e){
-      try{mediaRecorder=new MediaRecorder(stream);}catch(e2){
-        cleanupRecording();
-        setStatus('Не удалось начать запись. Введите ответ текстом.','err');
-        return;
-      }
-    }
-    recMime=mediaRecorder.mimeType||recMime;
-    mediaRecorder.ondataavailable=function(e){
-      if(e.data&&e.data.size)recChunks.push(e.data);
-    };
-    mediaRecorder.onerror=function(){
-      cleanupRecording();
-      setStatus('Ошибка записи. Попробуйте ещё раз.','err');
-    };
-    mediaRecorder.onstop=function(){
-      var chunks=recChunks.slice();
-      var mime=recMime||((chunks[0]&&chunks[0].type)||'audio/webm');
-      cleanupRecording();
-      var blob=new Blob(chunks,{type:mime});
-      if(!blob.size){
-        setStatus('Пустая запись. Попробуйте ещё раз.','err');
-        return;
-      }
-      transcribeBlob(blob,mime);
-    };
-    recording=true;
-    mic.classList.add('rec');
-    mic.textContent='\uD83D\uDD34';
-    setStatus('Запись… Нажмите ещё раз, чтобы остановить.','rec');
-    var startedAt=Date.now();
-    startSilenceWatch(startedAt);
-    recTimer=setTimeout(function(){stopRecording();},MAX_MS);
-    try{mediaRecorder.start();}catch(e){
-      cleanupRecording();
-      setStatus('Не удалось начать запись. Введите ответ текстом.','err');
-    }
-  }).catch(function(e){
-    setStatus('Нет доступа к микрофону. Разрешите его в настройках браузера или введите ответ текстом.','err');
-  });
-}
-function stopRecording(){
-  if(!recording)return;
-  try{
-    if(mediaRecorder&&mediaRecorder.state==='recording')mediaRecorder.stop();
-    else cleanupRecording();
-  }catch(e){
-    cleanupRecording();
+    }, 800);
+  } else {
+    fb.className = 'fix';
+    fb.innerHTML = 'Try again. Tip: ' + cur.tip;
+    fb.style.display = 'block';
   }
 }
-function transcribeBlob(blob,mime){
-  var key=getApiKey();
-  if(!key){
-    setStatus('Добавьте ключ OpenAI API в настройках.','err');
-    openSettings(true);
-    return;
-  }
-  transcribing=true;
-  mic.disabled=true;
-  setStatus('Распознаём речь…','wait');
-  var form=new FormData();
-  form.append('file',blob,'recording.'+extForMime(mime));
-  form.append('model','whisper-1');
-  form.append('language','en');
-  fetch('https://api.openai.com/v1/audio/transcriptions',{
-    method:'POST',
-    headers:{'Authorization':'Bearer '+key},
-    body:form
-  }).then(function(res){
-    return res.text().then(function(txt){
-      if(!res.ok){
-        var msg='Ошибка распознавания (HTTP '+res.status+')';
-        try{
-          var j=JSON.parse(txt);
-          if(j&&j.error&&j.error.message)msg=j.error.message;
-        }catch(e){}
-        setStatus(msg,'err');
-        return;
-      }
-      var text='';
-      try{text=(JSON.parse(txt).text||'').trim();}catch(e){}
-      if(!text){
-        setStatus('Не удалось распознать речь. Попробуйте ещё раз или введите текстом.','err');
-        return;
-      }
-      inp.value=text;
-      setStatus('','');
-      check(text);
-    });
-  }).catch(function(e){
-    setStatus('Ошибка сети при распознавании речи. Проверьте подключение.','err');
-  }).then(function(){
-    transcribing=false;
-    if(i<questions.length&&prog.textContent!=='Done')mic.disabled=false;
-  });
-}
-mic.addEventListener('click',function(){
-  if(transcribing)return;
-  if(recording||(mediaRecorder&&mediaRecorder.state==='recording')){stopRecording();return;}
-  startRecording();
-});
-inp.addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();btn.click();}});
-if('serviceWorker' in navigator){
-  navigator.serviceWorker.register('./sw.js').catch(function(){});
-}
-var startBtn=document.getElementById('startBtn');
-var dialogue=document.getElementById('dialogue');
-startBtn.addEventListener('click',function(){
-  dbg('Start tap');
-  unlockElevenAudio();
-  var voicesNow=[];
-  try{
-    if(!window.speechSynthesis){
-      dbg('speechSynthesis undefined');
-    }else{
-      voicesNow=window.speechSynthesis.getVoices()||[];
-      if(voicesNow.length)cachedVoices=voicesNow;
-      dbg('Start voices '+voicePreview(voicesNow));
-      window.speechSynthesis.cancel();
-      unlockUtterance=new SpeechSynthesisUtterance('.');
-      unlockUtterance.volume=0.01;
-      unlockUtterance.lang='en-US';
-      attachUttLog(unlockUtterance,'unlock');
-      window.speechSynthesis.speak(unlockUtterance);
-      dbg('unlock queued '+synthState());
-    }
-  }catch(e){
-    dbg('Start unlock error: '+(e&&e.message?e.message:e));
-  }
-  startBtn.style.display='none';
-  dialogue.style.display='block';
-  inp.disabled=false;
-  mic.disabled=false;
-  btn.disabled=false;
-  function beginDialogue(reason){
-    dbg('first question path: '+reason);
-    var saved = 0;
-    try{ saved = parseInt(localStorage.getItem(PROGRESS_LS)||'0', 10) || 0; }catch(e){}
-    if(saved >= questions.length) saved = 0;
-    if(saved > 0){
-      dbg('Restoring progress to question '+(saved+1));
-      setStatus('Продолжаем с вопроса '+(saved+1),'');
-    }
-    show(saved);
-  }
-  if(getElevenKey()){
-    beginDialogue('ElevenLabs key present');
-  }else if(voicesNow.length){
-    beginDialogue('voices already available');
-  }else{
-    dbg('voices empty, waiting for voiceschanged (3s fallback)');
-    var settled=false;
-    function finish(reason){
-      if(settled)return;
-      settled=true;
-      try{window.speechSynthesis.removeEventListener('voiceschanged',onVoices);}catch(e){}
-      clearTimeout(waitTimer);
-      beginDialogue(reason);
-    }
-    function onVoices(){finish('voiceschanged');}
-    var waitTimer=setTimeout(function(){finish('timeout 3s fallback');},3000);
-    try{
-      if(!window.speechSynthesis){finish('speechSynthesis undefined');}
-      else window.speechSynthesis.addEventListener('voiceschanged',onVoices);
-    }catch(e){
-      dbg('wait voices error: '+(e&&e.message?e.message:e));
-      finish('voiceschanged listener failed');
-    }
-  }
-});
+
+document.getElementById('send').onclick = check;
+document.getElementById('back').onclick = () => location.reload();
+inp.addEventListener('keydown', e => { if (e.key === 'Enter') check(); });
 </script>
 </body>
 </html>
-
