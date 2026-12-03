@@ -92,6 +92,13 @@ input{flex:1;box-sizing:border-box;padding:12px;border-radius:10px;border:1px so
 <option value="Xb7hH8MSUJpSbSDYk0k2">Alice</option>
 <option value="pFZP5JQG7iQjIQuC4Bku">Lily</option>
 </select>
+<label for="elevenSpeed">Скорость речи</label>
+<select id="elevenSpeed">
+<option value="0.7">0.7x</option>
+<option value="0.85" selected>0.85x</option>
+<option value="1">1x</option>
+<option value="1.2">1.2x</option>
+</select>
 <p class="privacy">Текст вопросов отправляется в ElevenLabs для озвучки. Ключ хранится только на этом устройстве.</p>
 </div>
 <button type="button" id="startBtn">Начать / Start</button>
@@ -126,7 +133,9 @@ var settingsMsg=document.getElementById('settingsMsg');
 var KEY_LS='englishAva.openaiKey';
 var ELEVEN_KEY_LS='englishAva.elevenKey';
 var ELEVEN_VOICE_LS='englishAva.elevenVoice';
+var ELEVEN_SPEED_LS='englishAva.elevenSpeed';
 var DEFAULT_ELEVEN_VOICE='EXAVITQu4vr4xnSDxMaL';
+var DEFAULT_ELEVEN_SPEED=0.85;
 var A2HS_LS='englishAva.a2hsDismissed';
 var MAX_MS=15000;
 var GRACE_MS=700;
@@ -212,13 +221,16 @@ function speakBrowser(t,reason){
     }
     var u=new SpeechSynthesisUtterance(t);
     u.lang='en-US';
-    u.rate=0.9;
+    var rate=0.9*getElevenSpeed();
+    if(rate<0.5)rate=0.5;
+    if(rate>1.5)rate=1.5;
+    u.rate=rate;
     u.volume=1;
     var voice=preferredVoice();
     if(voice)u.voice=voice;
     currentUtterance=u;
     attachUttLog(u,'speak');
-    dbg('before speak text='+JSON.stringify(t)+' lang='+u.lang+' rate='+u.rate+' volume='+u.volume+' voice='+(voice&&voice.name?voice.name:'default'));
+    dbg('before speak text='+JSON.stringify(t)+' lang='+u.lang+' rate='+u.rate+' volume='+u.volume+' voice='+(voice&&voice.name?voice.name:'default')+' speed='+getElevenSpeed());
     setTimeout(function(){
       try{
         if(window.speechSynthesis.paused){
@@ -241,6 +253,14 @@ var elevenListenersBound=false;
 var SILENT_MP3='data:audio/mpeg;base64,SUQzBAAAAAAAIlRTU0UAAAAOAAADTGF2ZjYxLjcuMTAzAAAAAAAAAAAAAAD/+0DAAAAAAAAAAAAAAAAAAAAAAABJbmZvAAAADwAAAAMAAAHuAJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlMrKysrKysrKysrKysrKysrKysrKysrKysrKysrKysrKyv///////////////////////////////////////////wAAAABMYXZjNjEuMTkAAAAAAAAAAAAAAAAkAqMAAAAAAAAB7idaP3AAAAAAAP/7EMQAA8AAAaQAAAAgAAA0gAAABExBTUUzLjEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//sQxCmDwAABpAAAACAAADSAAAAEVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVX/+xDEUwPAAAGkAAAAIAAANIAAAARVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVQ==';
 function getElevenKey(){return (localStorage.getItem(ELEVEN_KEY_LS)||'').trim();}
 function getElevenVoice(){return (localStorage.getItem(ELEVEN_VOICE_LS)||DEFAULT_ELEVEN_VOICE).trim()||DEFAULT_ELEVEN_VOICE;}
+function getElevenSpeed(){
+  var n=parseFloat((localStorage.getItem(ELEVEN_SPEED_LS)||'').trim());
+  if(!isFinite(n))n=DEFAULT_ELEVEN_SPEED;
+  if(n<0.7)n=0.7;
+  if(n>1.2)n=1.2;
+  return n;
+}
+function elevenCacheKey(t){return getElevenVoice()+'|'+getElevenSpeed()+'|'+t;}
 function ensureElevenAudio(){
   if(elevenAudio)return elevenAudio;
   elevenAudio=new Audio();
@@ -306,7 +326,8 @@ function elevenErrorMessage(status,txt){
 }
 function speakElevenLabs(t,key){
   var voiceId=getElevenVoice();
-  dbg('ElevenLabs request start voice='+voiceId+' chars='+t.length);
+  var speed=getElevenSpeed();
+  dbg('ElevenLabs request start voice='+voiceId+' speed='+speed+' chars='+t.length);
   fetch('https://api.elevenlabs.io/v1/text-to-speech/'+encodeURIComponent(voiceId),{
     method:'POST',
     headers:{
@@ -317,7 +338,7 @@ function speakElevenLabs(t,key){
     body:JSON.stringify({
       text:t,
       model_id:'eleven_multilingual_v2',
-      voice_settings:{stability:0.5,similarity_boost:0.75,style:0.0,use_speaker_boost:true}
+      voice_settings:{stability:0.5,similarity_boost:0.75,style:0.0,use_speaker_boost:true,speed:speed}
     })
   }).then(function(res){
     dbg('ElevenLabs HTTP '+res.status+' '+(res.headers.get('content-type')||''));
@@ -333,7 +354,7 @@ function speakElevenLabs(t,key){
         return;
       }
       var url=URL.createObjectURL(blob);
-      elevenCache[t]=url;
+      elevenCache[elevenCacheKey(t)]=url;
       playElevenUrl(url);
     });
   }).catch(function(e){
@@ -346,9 +367,9 @@ function speak(t){
     speakBrowser(t,'no ElevenLabs key');
     return;
   }
-  if(elevenCache[t]){
-    dbg('ElevenLabs cache hit');
-    playElevenUrl(elevenCache[t]);
+  if(elevenCache[elevenCacheKey(t)]){
+    dbg('ElevenLabs cache hit voice='+getElevenVoice()+' speed='+getElevenSpeed());
+    playElevenUrl(elevenCache[elevenCacheKey(t)]);
     return;
   }
   speakElevenLabs(t,key);
@@ -365,7 +386,18 @@ function setStatus(text,kind){
 function getApiKey(){return (localStorage.getItem(KEY_LS)||'').trim();}
 var elevenKeyInput=document.getElementById('elevenKey');
 var elevenVoiceSel=document.getElementById('elevenVoice');
+var elevenSpeedSel=document.getElementById('elevenSpeed');
 var elevenMsg=document.getElementById('elevenMsg');
+function syncSpeedSelect(){
+  var s=String(getElevenSpeed());
+  var found=false,n;
+  for(n=0;n<elevenSpeedSel.options.length;n++){
+    if(elevenSpeedSel.options[n].value===s || parseFloat(elevenSpeedSel.options[n].value)===getElevenSpeed()){
+      elevenSpeedSel.selectedIndex=n;found=true;break;
+    }
+  }
+  if(!found)elevenSpeedSel.value='0.85';
+}
 function syncVoiceSelect(){
   var id=getElevenVoice();
   var found=false,n;
@@ -388,6 +420,7 @@ function openSettings(open){
     apiKeyInput.value=getApiKey();
     elevenKeyInput.value=getElevenKey();
     syncVoiceSelect();
+    syncSpeedSelect();
     apiKeyInput.focus();
   }
 }
@@ -410,6 +443,7 @@ document.getElementById('saveElevenKey').addEventListener('click',function(){
   if(!key){elevenMsg.style.color='#fde68a';elevenMsg.textContent='Введите ключ ElevenLabs.';return;}
   localStorage.setItem(ELEVEN_KEY_LS,key);
   localStorage.setItem(ELEVEN_VOICE_LS,elevenVoiceSel.value||DEFAULT_ELEVEN_VOICE);
+  localStorage.setItem(ELEVEN_SPEED_LS,elevenSpeedSel.value||String(DEFAULT_ELEVEN_SPEED));
   elevenCache={};
   elevenMsg.style.color='#bbf7d0';
   elevenMsg.textContent='Ключ ElevenLabs сохранён на этом устройстве.';
@@ -424,6 +458,9 @@ document.getElementById('clearElevenKey').addEventListener('click',function(){
 elevenVoiceSel.addEventListener('change',function(){
   localStorage.setItem(ELEVEN_VOICE_LS,elevenVoiceSel.value||DEFAULT_ELEVEN_VOICE);
   elevenCache={};
+});
+elevenSpeedSel.addEventListener('change',function(){
+  localStorage.setItem(ELEVEN_SPEED_LS,elevenSpeedSel.value||String(DEFAULT_ELEVEN_SPEED));
 });
 function isIos(){
   var ua=navigator.userAgent||'';
