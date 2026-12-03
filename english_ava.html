@@ -50,6 +50,10 @@ input{flex:1;box-sizing:border-box;padding:12px;border-radius:10px;border:1px so
 #startBtn{width:100%;padding:14px;border-radius:10px;border:none;background:#38bdf8;color:#0f172a;font-size:18px;font-weight:600;cursor:pointer}
 #dialogue{display:none}
 #debugLog{margin-top:12px;padding:8px;background:#020617;border-radius:8px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:10px;line-height:1.4;color:#86efac;white-space:pre-wrap;word-break:break-word;max-height:160px;overflow:auto}
+#settings select{width:100%;margin-bottom:8px;padding:12px;border-radius:10px;border:1px solid #334155;background:#0f172a;color:#e2e8f0;font-size:16px;box-sizing:border-box}
+#saveElevenKey{background:#38bdf8;color:#0f172a}
+#clearElevenKey{background:#334155;color:#e2e8f0}
+#elevenMsg{font-size:12px;margin:0 0 8px;min-height:0;color:#bbf7d0}
 </style>
 </head>
 <body>
@@ -71,6 +75,24 @@ input{flex:1;box-sizing:border-box;padding:12px;border-radius:10px;border:1px so
 <button type="button" id="clearKey">Удалить</button>
 </div>
 <p class="privacy">Записанный голос отправляется на серверы OpenAI для распознавания речи. Ключ API хранится только на этом устройстве и используется лишь для запросов к OpenAI.</p>
+<label for="elevenKey">Ключ ElevenLabs API</label>
+<input id="elevenKey" type="password" autocomplete="off" spellcheck="false" placeholder="API key">
+<div id="elevenMsg"></div>
+<div class="settings-actions">
+<button type="button" id="saveElevenKey">Сохранить</button>
+<button type="button" id="clearElevenKey">Удалить</button>
+</div>
+<label for="elevenVoice">Голос ElevenLabs</label>
+<select id="elevenVoice">
+<option value="EXAVITQu4vr4xnSDxMaL">Sarah</option>
+<option value="FGY2WhTYpPnrIDTdsKH5">Laura</option>
+<option value="cgSgspJ2msm6clMCkdW9">Jessica</option>
+<option value="hpp4J3VqNfWAUOO0d1Us">Bella</option>
+<option value="XrExE9yKIg1WjnnlVkGX">Matilda</option>
+<option value="Xb7hH8MSUJpSbSDYk0k2">Alice</option>
+<option value="pFZP5JQG7iQjIQuC4Bku">Lily</option>
+</select>
+<p class="privacy">Текст вопросов отправляется в ElevenLabs для озвучки. Ключ хранится только на этом устройстве.</p>
 </div>
 <button type="button" id="startBtn">Начать / Start</button>
 <div id="dialogue">
@@ -102,6 +124,9 @@ var settingsBtn=document.getElementById('settingsBtn');
 var apiKeyInput=document.getElementById('apiKey');
 var settingsMsg=document.getElementById('settingsMsg');
 var KEY_LS='englishAva.openaiKey';
+var ELEVEN_KEY_LS='englishAva.elevenKey';
+var ELEVEN_VOICE_LS='englishAva.elevenVoice';
+var DEFAULT_ELEVEN_VOICE='EXAVITQu4vr4xnSDxMaL';
 var A2HS_LS='englishAva.a2hsDismissed';
 var MAX_MS=15000;
 var GRACE_MS=700;
@@ -178,7 +203,8 @@ function preferredVoice(){
   }
   return fallback;
 }
-function speak(t){
+function speakBrowser(t,reason){
+  if(reason)dbg('ElevenLabs fallback: '+reason);
   try{
     if(!window.speechSynthesis){
       dbg('speak: speechSynthesis undefined');
@@ -209,6 +235,124 @@ function speak(t){
     dbg('speak error: '+(e&&e.message?e.message:e)+' '+synthState());
   }
 }
+var elevenAudio=null;
+var elevenCache={};
+var elevenListenersBound=false;
+var SILENT_MP3='data:audio/mpeg;base64,SUQzBAAAAAAAIlRTU0UAAAAOAAADTGF2ZjYxLjcuMTAzAAAAAAAAAAAAAAD/+0DAAAAAAAAAAAAAAAAAAAAAAABJbmZvAAAADwAAAAMAAAHuAJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlMrKysrKysrKysrKysrKysrKysrKysrKysrKysrKysrKyv///////////////////////////////////////////wAAAABMYXZjNjEuMTkAAAAAAAAAAAAAAAAkAqMAAAAAAAAB7idaP3AAAAAAAP/7EMQAA8AAAaQAAAAgAAA0gAAABExBTUUzLjEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//sQxCmDwAABpAAAACAAADSAAAAEVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVX/+xDEUwPAAAGkAAAAIAAANIAAAARVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVQ==';
+function getElevenKey(){return (localStorage.getItem(ELEVEN_KEY_LS)||'').trim();}
+function getElevenVoice(){return (localStorage.getItem(ELEVEN_VOICE_LS)||DEFAULT_ELEVEN_VOICE).trim()||DEFAULT_ELEVEN_VOICE;}
+function ensureElevenAudio(){
+  if(elevenAudio)return elevenAudio;
+  elevenAudio=new Audio();
+  elevenAudio.preload='auto';
+  elevenAudio.playsInline=true;
+  if(!elevenListenersBound){
+    elevenListenersBound=true;
+    elevenAudio.addEventListener('play',function(){dbg('audio play');});
+    elevenAudio.addEventListener('playing',function(){dbg('audio playing');});
+    elevenAudio.addEventListener('ended',function(){dbg('audio ended');});
+    elevenAudio.addEventListener('error',function(){
+      var err=elevenAudio&&elevenAudio.error;
+      var msg=err?(err.code+(err.message?' '+err.message:'')):'unknown';
+      dbg('audio error '+msg);
+    });
+  }
+  return elevenAudio;
+}
+function unlockElevenAudio(){
+  var audio=ensureElevenAudio();
+  try{
+    audio.src=SILENT_MP3;
+    var p=audio.play();
+    if(p&&p.then){
+      p.then(function(){
+        try{audio.pause();audio.currentTime=0;}catch(e){}
+        dbg('audio unlocked');
+      }).catch(function(e){
+        dbg('audio unlock play() rejected: '+(e&&e.message?e.message:e));
+      });
+    }else{
+      try{audio.pause();}catch(e){}
+      dbg('audio unlock play() no promise');
+    }
+  }catch(e){
+    dbg('audio unlock error: '+(e&&e.message?e.message:e));
+  }
+}
+function playElevenUrl(url){
+  var audio=ensureElevenAudio();
+  try{
+    try{audio.pause();}catch(e){}
+    audio.src=url;
+    var p=audio.play();
+    if(p&&p.then){
+      p.then(function(){dbg('audio play() resolved');})
+       .catch(function(e){dbg('audio play() rejected: '+(e&&e.message?e.message:e));});
+    }
+  }catch(e){
+    dbg('audio play error: '+(e&&e.message?e.message:e));
+  }
+}
+function elevenErrorMessage(status,txt){
+  var msg='HTTP '+status;
+  try{
+    var j=JSON.parse(txt);
+    var d=j&&j.detail;
+    if(typeof d==='string')msg+=' '+d;
+    else if(d&&d.message)msg+=' '+d.message;
+    else if(j&&j.message)msg+=' '+j.message;
+  }catch(e){}
+  return msg;
+}
+function speakElevenLabs(t,key){
+  var voiceId=getElevenVoice();
+  dbg('ElevenLabs request start voice='+voiceId+' chars='+t.length);
+  fetch('https://api.elevenlabs.io/v1/text-to-speech/'+encodeURIComponent(voiceId),{
+    method:'POST',
+    headers:{
+      'Accept':'audio/mpeg',
+      'Content-Type':'application/json',
+      'xi-api-key':key
+    },
+    body:JSON.stringify({
+      text:t,
+      model_id:'eleven_multilingual_v2',
+      voice_settings:{stability:0.5,similarity_boost:0.75,style:0.0,use_speaker_boost:true}
+    })
+  }).then(function(res){
+    dbg('ElevenLabs HTTP '+res.status+' '+(res.headers.get('content-type')||''));
+    if(!res.ok){
+      return res.text().then(function(txt){
+        speakBrowser(t,elevenErrorMessage(res.status,txt));
+      });
+    }
+    return res.blob().then(function(blob){
+      dbg('ElevenLabs bytes='+blob.size+' type='+(blob.type||'audio/mpeg'));
+      if(!blob.size){
+        speakBrowser(t,'empty audio body');
+        return;
+      }
+      var url=URL.createObjectURL(blob);
+      elevenCache[t]=url;
+      playElevenUrl(url);
+    });
+  }).catch(function(e){
+    speakBrowser(t,'network '+(e&&e.message?e.message:e));
+  });
+}
+function speak(t){
+  var key=getElevenKey();
+  if(!key){
+    speakBrowser(t,'no ElevenLabs key');
+    return;
+  }
+  if(elevenCache[t]){
+    dbg('ElevenLabs cache hit');
+    playElevenUrl(elevenCache[t]);
+    return;
+  }
+  speakElevenLabs(t,key);
+}
 function show(n){qEl.textContent=questions[n].q;fb.style.display='none';inp.value='';inp.focus();prog.textContent='Question '+(n+1)+' of '+questions.length;speak(questions[n].q);}
 function check(v){var cur=questions[i];if(cur.a.test(v)){fb.className='ok';fb.textContent='Correct! Great job.';fb.style.display='block';setTimeout(function(){i++;if(i<questions.length)show(i);else{qEl.textContent='Excellent! You finished the dialogue. Reload the page to practice again.';btn.disabled=true;mic.disabled=true;prog.textContent='Done';}},1200);}else{fb.className='fix';fb.innerHTML='Almost! Try again.<br>Tip: '+cur.tip;fb.style.display='block';speak('Try again. '+cur.tip);}}
 btn.addEventListener('click',function(){var v=inp.value.trim();if(!v)return;check(v);});
@@ -219,11 +363,33 @@ function setStatus(text,kind){
   statusEl.style.display='block';
 }
 function getApiKey(){return (localStorage.getItem(KEY_LS)||'').trim();}
+var elevenKeyInput=document.getElementById('elevenKey');
+var elevenVoiceSel=document.getElementById('elevenVoice');
+var elevenMsg=document.getElementById('elevenMsg');
+function syncVoiceSelect(){
+  var id=getElevenVoice();
+  var found=false,n;
+  for(n=0;n<elevenVoiceSel.options.length;n++){
+    if(elevenVoiceSel.options[n].value===id){found=true;break;}
+  }
+  if(!found){
+    var opt=document.createElement('option');
+    opt.value=id;opt.textContent=id;
+    elevenVoiceSel.appendChild(opt);
+  }
+  elevenVoiceSel.value=id;
+}
 function openSettings(open){
   if(open===undefined)open=!settingsEl.classList.contains('open');
   settingsEl.classList.toggle('open',open);
   settingsMsg.textContent='';
-  if(open){apiKeyInput.value=getApiKey();apiKeyInput.focus();}
+  elevenMsg.textContent='';
+  if(open){
+    apiKeyInput.value=getApiKey();
+    elevenKeyInput.value=getElevenKey();
+    syncVoiceSelect();
+    apiKeyInput.focus();
+  }
 }
 settingsBtn.addEventListener('click',function(){openSettings();});
 document.getElementById('saveKey').addEventListener('click',function(){
@@ -238,6 +404,26 @@ document.getElementById('clearKey').addEventListener('click',function(){
   apiKeyInput.value='';
   settingsMsg.style.color='#bbf7d0';
   settingsMsg.textContent='Ключ удалён.';
+});
+document.getElementById('saveElevenKey').addEventListener('click',function(){
+  var key=elevenKeyInput.value.trim();
+  if(!key){elevenMsg.style.color='#fde68a';elevenMsg.textContent='Введите ключ ElevenLabs.';return;}
+  localStorage.setItem(ELEVEN_KEY_LS,key);
+  localStorage.setItem(ELEVEN_VOICE_LS,elevenVoiceSel.value||DEFAULT_ELEVEN_VOICE);
+  elevenCache={};
+  elevenMsg.style.color='#bbf7d0';
+  elevenMsg.textContent='Ключ ElevenLabs сохранён на этом устройстве.';
+});
+document.getElementById('clearElevenKey').addEventListener('click',function(){
+  localStorage.removeItem(ELEVEN_KEY_LS);
+  elevenKeyInput.value='';
+  elevenCache={};
+  elevenMsg.style.color='#bbf7d0';
+  elevenMsg.textContent='Ключ ElevenLabs удалён.';
+});
+elevenVoiceSel.addEventListener('change',function(){
+  localStorage.setItem(ELEVEN_VOICE_LS,elevenVoiceSel.value||DEFAULT_ELEVEN_VOICE);
+  elevenCache={};
 });
 function isIos(){
   var ua=navigator.userAgent||'';
@@ -449,6 +635,7 @@ var startBtn=document.getElementById('startBtn');
 var dialogue=document.getElementById('dialogue');
 startBtn.addEventListener('click',function(){
   dbg('Start tap');
+  unlockElevenAudio();
   var voicesNow=[];
   try{
     if(!window.speechSynthesis){
@@ -477,7 +664,9 @@ startBtn.addEventListener('click',function(){
     dbg('first question path: '+reason);
     show(0);
   }
-  if(voicesNow.length){
+  if(getElevenKey()){
+    beginDialogue('ElevenLabs key present');
+  }else if(voicesNow.length){
     beginDialogue('voices already available');
   }else{
     dbg('voices empty, waiting for voiceschanged (3s fallback)');

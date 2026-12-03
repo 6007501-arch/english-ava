@@ -1,4 +1,4 @@
-const CACHE_NAME = 'english-ava-v4';
+const CACHE_NAME = 'english-ava-v5';
 const SHELL = [
   './',
   './index.html',
