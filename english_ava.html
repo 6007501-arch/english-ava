@@ -5,316 +5,1281 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#0f172a">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Ava">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
 <title>English Ava</title>
 <style>
-body{margin:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#0f172a;color:#e2e8f0;display:flex;flex-direction:column;align-items:center;min-height:100vh;padding:12px;box-sizing:border-box}
-.card{width:100%;max-width:440px;background:#1e293b;border-radius:16px;padding:16px;box-shadow:0 8px 32px rgba(0,0,0,.4);position:relative;box-sizing:border-box}
-.avatar{width:90px;height:90px;border-radius:50%;object-fit:cover;margin:0 auto 10px;display:block;border:3px solid #38bdf8}
-h1{font-size:22px;margin:0 0 2px;text-align:center}
-.sub{font-size:13px;color:#94a3b8;text-align:center;margin-bottom:14px}
-#settingsBtn{position:absolute;top:12px;right:12px;width:36px;height:36px;border:none;border-radius:10px;background:#334155;color:#e2e8f0;font-size:18px;cursor:pointer}
-#settings{display:none;margin-bottom:12px;padding:12px;background:#0f172a;border-radius:10px}
-#settings.open{display:block}
-#settings label{display:block;font-size:12px;color:#94a3b8;margin:8px 0 4px}
-#settings input,#settings select{width:100%;padding:10px;border-radius:8px;border:1px solid #334155;background:#1e293b;color:#e2e8f0;font-size:14px;box-sizing:border-box;margin-bottom:4px}
-.settings-actions{display:flex;gap:6px;margin-top:8px}
-.settings-actions button{flex:1;padding:8px;border-radius:8px;border:none;font-size:13px;font-weight:600;cursor:pointer}
-#saveKeys{background:#38bdf8;color:#0f172a}
-#clearKeys{background:#334155;color:#e2e8f0}
-#menu button{width:100%;margin-bottom:8px;padding:14px;border-radius:10px;border:none;background:#334155;color:#e2e8f0;font-size:16px;cursor:pointer;text-align:left}
-#menu button:hover{background:#475569}
-#dialogue,#freeTalk{display:none}
-#question,#avaReply{font-size:16px;line-height:1.5;min-height:48px;margin-bottom:10px;padding:12px;background:#0f172a;border-radius:10px}
-.row{display:flex;gap:8px;margin-bottom:8px}
-input[type=text]{flex:1;padding:12px;border-radius:10px;border:1px solid #334155;background:#0f172a;color:#e2e8f0;font-size:16px;box-sizing:border-box}
-#send,#freeSend{width:100%;padding:12px;border-radius:10px;border:none;background:#38bdf8;color:#0f172a;font-size:16px;font-weight:600;cursor:pointer}
-#feedback,#freeFeedback{margin-top:10px;font-size:14px;line-height:1.5;padding:10px;border-radius:10px;display:none}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#0f172a;color:#e2e8f0;display:flex;flex-direction:column;align-items:center;min-height:100vh;padding:12px}
+.card{width:100%;max-width:420px;background:#1e293b;border-radius:16px;padding:16px;box-shadow:0 8px 32px rgba(0,0,0,.4);position:relative;box-sizing:border-box}
+.avatar{width:120px;height:120px;border-radius:50%;object-fit:cover;margin:0 auto 12px;display:block;border:3px solid #38bdf8}
+h1{font-size:20px;margin:0 0 4px;text-align:center}
+.sub{font-size:13px;color:#94a3b8;text-align:center;margin-bottom:16px}
+.h2{font-size:15px;font-weight:600;margin:0 0 10px;color:#e2e8f0}
+.screen{display:none}
+.screen.active{display:block}
+#question{font-size:17px;line-height:1.5;min-height:52px;margin-bottom:6px;padding:12px;background:#0f172a;border-radius:10px}
+.ru{font-size:12px;color:#94a3b8;line-height:1.45;margin:0 0 10px}
+.row{display:flex;gap:8px;margin-bottom:10px}
+input{flex:1;box-sizing:border-box;padding:12px;border-radius:10px;border:1px solid #334155;background:#0f172a;color:#e2e8f0;font-size:16px}
+input:disabled{opacity:.5}
+#mic{width:48px;padding:0;border-radius:10px;border:none;background:#38bdf8;color:#0f172a;font-size:20px;cursor:pointer;flex-shrink:0}
+#mic.rec{background:#ef4444;color:#fff}
+#mic:disabled{opacity:.5;cursor:default}
+#send{width:100%;padding:12px;border-radius:10px;border:none;background:#38bdf8;color:#0f172a;font-size:16px;font-weight:600;cursor:pointer}
+#send:disabled{opacity:.5}
+#feedback{margin-top:12px;font-size:14px;line-height:1.5;padding:10px;border-radius:10px;display:none}
 .ok{background:#14532d;color:#bbf7d0}
 .fix{background:#713f12;color:#fde68a}
-.prog{font-size:12px;color:#64748b;text-align:center;margin-top:8px}
-.back{margin-top:10px;width:100%;padding:10px;border:none;border-radius:10px;background:#334155;color:#e2e8f0;cursor:pointer}
-.topic-btns{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
-.topic-btns button{padding:8px 12px;border-radius:8px;border:none;background:#334155;color:#e2e8f0;font-size:13px;cursor:pointer}
+.prog{font-size:12px;color:#64748b;text-align:center;margin-top:10px}
+#settingsBtn{position:absolute;top:12px;right:12px;width:36px;height:36px;border:none;border-radius:10px;background:#334155;color:#e2e8f0;font-size:18px;cursor:pointer;line-height:36px;padding:0}
+#a2hs{display:none;position:relative;margin:0 0 12px;padding:10px 36px 10px 12px;background:#0f172a;border:1px solid #38bdf8;border-radius:10px;font-size:13px;line-height:1.45;color:#e2e8f0}
+#a2hs.show{display:block}
+#a2hsDismiss{position:absolute;top:4px;right:4px;width:28px;height:28px;border:none;border-radius:8px;background:transparent;color:#94a3b8;font-size:16px;cursor:pointer}
+#settings{display:none;margin:0 0 12px;padding:12px;background:#0f172a;border-radius:10px}
+#settings.open{display:block}
+#settings label{display:block;font-size:13px;color:#94a3b8;margin:8px 0 6px}
+#settings input{width:100%;margin-bottom:4px}
+#settings select{width:100%;margin-bottom:4px;padding:12px;border-radius:10px;border:1px solid #334155;background:#0f172a;color:#e2e8f0;font-size:16px;box-sizing:border-box}
+.settings-actions{display:flex;gap:8px;margin:10px 0 8px}
+.settings-actions button{flex:1;padding:10px;border-radius:10px;border:none;font-size:14px;font-weight:600;cursor:pointer}
+#saveKeys{background:#38bdf8;color:#0f172a}
+#clearKeys{background:#334155;color:#e2e8f0}
+.privacy{font-size:12px;color:#fde68a;line-height:1.45;margin:0 0 6px}
+#settingsMsg{font-size:12px;margin:0 0 8px;min-height:0;color:#bbf7d0}
+#status{display:none;margin:0 0 10px;font-size:13px;line-height:1.45}
+#status.show{display:block}
+#status.rec{color:#fca5a5}
+#status.wait{color:#94a3b8}
+#status.err{color:#fde68a;background:#713f12;padding:8px;border-radius:10px}
+#startBtn{width:100%;padding:14px;border-radius:10px;border:none;background:#38bdf8;color:#0f172a;font-size:18px;font-weight:600;cursor:pointer}
+.menu-row{display:flex;gap:8px}
+.menu-row button{flex:1;padding:18px 8px;border-radius:12px;border:none;background:#334155;color:#e2e8f0;font-size:16px;font-weight:600;cursor:pointer}
+.menu-row button:active{background:#475569}
+.back{margin-top:10px;width:100%;padding:10px;border:none;border-radius:10px;background:#334155;color:#e2e8f0;font-size:14px;cursor:pointer}
+.lesson-item{display:flex;gap:6px;margin-bottom:8px}
+.lesson-item .open{flex:1;display:flex;justify-content:space-between;align-items:center;padding:14px 12px;border:none;border-radius:10px;background:#334155;color:#e2e8f0;font-size:15px;cursor:pointer;text-align:left}
+.lesson-item .badge{font-size:13px;color:#94a3b8;margin-left:8px;white-space:nowrap}
+.lesson-item .badge.done{color:#86efac}
+.lesson-item .reset{padding:0 10px;border:none;border-radius:10px;background:#713f12;color:#fde68a;font-size:12px;cursor:pointer}
+.topic-btns{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:6px}
+.topic-btns button{padding:10px 12px;border-radius:10px;border:none;background:#334155;color:#e2e8f0;font-size:14px;cursor:pointer}
+.topic-btns button.rand{background:#38bdf8;color:#0f172a;font-weight:600}
+#chatLog{max-height:300px;overflow-y:auto;margin-bottom:10px;padding:2px}
+.bubble{margin:0 0 8px;padding:10px 12px;border-radius:12px;font-size:15px;line-height:1.45;white-space:pre-wrap;word-break:break-word}
+.bubble.ava{background:#0f172a}
+.bubble.me{background:#0c4a6e;margin-left:28px}
+.bubble.err{background:#713f12;color:#fde68a}
+.bubble .expl{margin-top:8px;padding-top:8px;border-top:1px solid #334155;font-size:13px;color:#fde68a}
+.bubble button{margin-top:8px;padding:8px 12px;border:none;border-radius:8px;background:#38bdf8;color:#0f172a;font-weight:600;cursor:pointer}
+#chatLoading{display:none;font-size:13px;color:#94a3b8;margin:0 0 10px}
+#chatLoading.show{display:block}
+#chatLoading span{display:inline-block;animation:blink 1.2s infinite}
+#chatLoading span:nth-child(2){animation-delay:.2s}
+#chatLoading span:nth-child(3){animation-delay:.4s}
+@keyframes blink{0%,80%,100%{opacity:.2}40%{opacity:1}}
+.replay{margin:0 0 10px;padding:6px 10px;border:none;border-radius:8px;background:#334155;color:#e2e8f0;font-size:13px;cursor:pointer}
+#feedback button{margin-top:8px;padding:8px 14px;border:none;border-radius:8px;background:#38bdf8;color:#0f172a;font-weight:600;cursor:pointer;display:block}
 </style>
 </head>
 <body>
 <div class="card">
-<button type="button" id="settingsBtn" title="Настройки">&#9881;</button>
+<button type="button" id="settingsBtn" title="Настройки" aria-label="Настройки">&#9881;</button>
+<div id="a2hs" role="note">
+Чтобы установить приложение, нажмите кнопку «Поделиться», затем «На экран «Домой»».
+<button type="button" id="a2hsDismiss" aria-label="Закрыть">&#10005;</button>
+</div>
 <img class="avatar" src="ava_avatar.jpg" alt="Ava">
 <h1>Ava</h1>
-<div class="sub">English teacher · lessons + free talk</div>
-
+<div class="sub">English practice · pre-intermediate · lessons and free talk</div>
 <div id="settings">
-  <label>Ключ OpenAI (Whisper)</label>
-  <input id="openaiKey" type="password" placeholder="sk-...">
-  <label>Ключ ElevenLabs</label>
-  <input id="elevenKey" type="password" placeholder="API key">
-  <label>Ключ Claude (Anthropic)</label>
-  <input id="claudeKey" type="password" placeholder="sk-ant-...">
-  <label>Голос ElevenLabs</label>
-  <select id="elevenVoice">
-    <option value="EXAVITQu4vr4xnSDxMaL">Sarah</option>
-    <option value="FGY2WhTYpPnrIDTdsKH5">Laura</option>
-    <option value="cgSgspJ2msm6clMCkdW9">Jessica</option>
-  </select>
-  <label>Скорость речи</label>
-  <select id="elevenSpeed">
-    <option value="0.75">0.75x</option>
-    <option value="0.85" selected>0.85x</option>
-    <option value="1">1x</option>
-    <option value="1.15">1.15x</option>
-  </select>
-  <div class="settings-actions">
-    <button id="saveKeys">Сохранить ключи</button>
-    <button id="clearKeys">Очистить</button>
-  </div>
-  <div id="settingsMsg" style="font-size:12px;margin-top:6px;color:#bbf7d0"></div>
-  <p style="font-size:11px;color:#64748b;margin:8px 0 0">Ключи хранятся только на этом устройстве.</p>
+<label for="apiKey">Ключ OpenAI (Whisper — распознавание голоса)</label>
+<input id="apiKey" type="password" autocomplete="off" spellcheck="false" placeholder="sk-...">
+<label for="elevenKey">Ключ ElevenLabs (озвучка, голос Sarah)</label>
+<input id="elevenKey" type="password" autocomplete="off" spellcheck="false" placeholder="API key">
+<label for="anthropicKey">Ключ Claude / Anthropic (свободный разговор и проверка ответов)</label>
+<input id="anthropicKey" type="password" autocomplete="off" spellcheck="false" placeholder="Anthropic API key">
+<label for="elevenVoice">Голос ElevenLabs</label>
+<select id="elevenVoice">
+<option value="EXAVITQu4vr4xnSDxMaL">Sarah</option>
+<option value="FGY2WhTYpPnrIDTdsKH5">Laura</option>
+<option value="cgSgspJ2msm6clMCkdW9">Jessica</option>
+<option value="hpp4J3VqNfWAUOO0d1Us">Bella</option>
+<option value="XrExE9yKIg1WjnnlVkGX">Matilda</option>
+<option value="Xb7hH8MSUJpSbSDYk0k2">Alice</option>
+<option value="pFZP5JQG7iQjIQuC4Bku">Lily</option>
+</select>
+<label for="elevenSpeed">Скорость речи</label>
+<select id="elevenSpeed">
+<option value="0.7">0.7x</option>
+<option value="0.85" selected>0.85x</option>
+<option value="1">1x</option>
+<option value="1.2">1.2x</option>
+</select>
+<div class="settings-actions">
+<button type="button" id="saveKeys">Сохранить ключи</button>
+<button type="button" id="clearKeys">Удалить ключи</button>
+</div>
+<div id="settingsMsg"></div>
+<p class="privacy">OpenAI: записанный голос отправляется на серверы OpenAI для распознавания речи.</p>
+<p class="privacy">ElevenLabs: текст вопросов и ответов Ava отправляется в ElevenLabs для озвучки.</p>
+<p class="privacy">Anthropic: ваши ответы и сообщения в свободном разговоре отправляются в Anthropic (Claude) для проверки и ответа.</p>
+<p class="privacy">Ключи хранятся только на этом устройстве (localStorage) и используются лишь для запросов к этим сервисам.</p>
 </div>
 
-<div id="menu">
-  <button onclick="showLessons()">Уроки (Unit 1)</button>
-  <button onclick="showFreeTalk()">Свободный разговор</button>
+<div id="scrWelcome" class="screen active">
+<button type="button" id="startBtn">Начать / Start</button>
 </div>
 
-<div id="lessonsMenu" style="display:none">
-  <button onclick="startLesson('1A')">1A · Personality</button>
-  <button onclick="startLesson('1B')">1B · Present tenses</button>
-  <button onclick="startLesson('practice')">Practice dialogue</button>
-  <button class="back" onclick="showMainMenu()">← Назад</button>
-</div>
-
-<div id="dialogue">
-  <div id="question"></div>
-  <div class="row"><input id="answer" type="text" placeholder="Твой ответ..."></div>
-  <button id="send">Отправить</button>
-  <div id="feedback"></div>
-  <div class="prog" id="prog"></div>
-  <button class="back" onclick="showMainMenu()">← В меню</button>
-</div>
-
-<div id="freeTalk">
-  <div class="topic-btns" id="topicBtns">
-    <button data-topic="daily routine">Daily routine</button>
-    <button data-topic="family">Family</button>
-    <button data-topic="hobbies">Hobbies</button>
-    <button data-topic="work">Work</button>
-    <button data-topic="travel">Travel</button>
-    <button data-topic="food">Food</button>
-    <button data-topic="past weekend">Past weekend</button>
-    <button data-topic="future plans">Future plans</button>
-  </div>
-  <div id="avaReply">Выбери тему или просто напиши что-нибудь.</div>
-  <div class="row"><input id="freeInput" type="text" placeholder="Говори или пиши..."></div>
-  <button id="freeSend">Отправить</button>
-  <div id="freeFeedback"></div>
-  <button class="back" onclick="showMainMenu()">← В меню</button>
+<div id="scrMenu" class="screen">
+<div class="menu-row">
+<button type="button" id="menuLessons">&#128218; Уроки</button>
+<button type="button" id="menuFree">&#128172; Свободный разговор</button>
 </div>
 </div>
 
+<div id="scrLessons" class="screen">
+<div class="h2">Unit 1 · Solutions Pre-Intermediate</div>
+<div id="lessonList"></div>
+<button type="button" class="back" id="lessonsBack">Назад в меню</button>
+</div>
+
+<div id="scrLesson" class="screen">
+<div class="h2" id="lessonTitle"></div>
+<div id="question"></div>
+<div class="ru" id="questionRu"></div>
+<button type="button" class="replay" id="replayBtn">&#128266; Повторить</button>
+<div id="lessonIO"></div>
+<div id="feedback"></div>
+<div class="prog" id="prog"></div>
+<button type="button" class="back" id="lessonBack">К урокам</button>
+</div>
+
+<div id="scrTopics" class="screen">
+<div class="h2">Выберите тему разговора</div>
+<div class="topic-btns" id="topicBtns"></div>
+<div id="topicMsg" class="ru"></div>
+<button type="button" class="back" id="topicsBack">Назад в меню</button>
+</div>
+
+<div id="scrChat" class="screen">
+<div class="h2" id="chatTitle"></div>
+<div id="chatLog"></div>
+<div id="chatLoading">Ava печатает<span>.</span><span>.</span><span>.</span></div>
+<div id="chatIO"></div>
+<button type="button" class="back" id="chatTopic">Другая тема</button>
+<button type="button" class="back" id="chatBack">Назад в меню</button>
+</div>
+
+<div id="ioBlock">
+<div class="row">
+<input id="answer" type="text" placeholder="Type or tap the mic..." autocomplete="off" enterkeyhint="send">
+<button type="button" id="mic" title="Voice input">&#127908;</button>
+</div>
+<div id="status"></div>
+<button type="button" id="send">Send</button>
+</div>
+</div>
 <script>
-const LS = {
-  openai: 'ava.openai',
-  eleven: 'ava.eleven',
-  claude: 'ava.claude',
-  voice: 'ava.voice',
-  speed: 'ava.speed'
-};
+var questions=[
+{q:"Hi! I am Ava. What is your name?",a:/my name is|i am|i'm/i,tip:"Say: My name is Anton."},
+{q:"Nice to meet you, Anton! How are you today?",a:/i am|i'm|fine|good|okay|great/i,tip:"Say: I am fine, thank you."},
+{q:"What do you do? Do you work or study?",a:/work|study|i am a/i,tip:"Say: I work in construction. or I study English."},
+{q:"Where are you from?",a:/i am from|i'm from/i,tip:"Say: I am from Russia."},
+{q:"What do you like to do in your free time?",a:/i like|i love/i,tip:"Say: I like playing tennis."}
+];
 
-const lessons = {
-  '1A': [
-    {q: "What adjective describes a person who always helps others?", a: /generous|kind/i, tip: "generous"},
-    {q: "A person who never does any work is...", a: /lazy/i, tip: "lazy"},
-    {q: "If someone is always rude, we can say they are...", a: /impolite|rude/i, tip: "rude"},
-    {q: "Describe yourself in one personality adjective.", a: /.+/i, tip: "confident, quiet, funny..."}
-  ],
-  '1B': [
-    {q: "I _____ (work) in construction. (present simple)", a: /work/i, tip: "work"},
-    {q: "She _____ (study) English every day.", a: /studies/i, tip: "studies"},
-    {q: "Right now I _____ (learn) English with Ava.", a: /am learning|'m learning/i, tip: "am learning"},
-    {q: "They _____ (not / play) tennis at the moment.", a: /aren't playing|are not playing/i, tip: "aren't playing"}
-  ],
-  'practice': [
-    {q: "Hi! Tell me about yourself. What do you do?", a: /.+/i, tip: "I work in..."},
-    {q: "What are you doing right now?", a: /.+/i, tip: "I'm learning English."},
-    {q: "Describe one person you know using a personality adjective.", a: /.+/i, tip: "My friend is generous."}
-  ]
-};
-
-let currentLesson = null, i = 0, freeHistory = [];
-
-function $(id){ return document.getElementById(id); }
-function show(el){ el.style.display = 'block'; }
-function hide(el){ el.style.display = 'none'; }
-
-function showMainMenu(){
-  hide($('dialogue')); hide($('freeTalk')); hide($('lessonsMenu'));
-  show($('menu'));
-  $('settings').classList.remove('open');
+var qEl=document.getElementById('question'),fb=document.getElementById('feedback'),inp=document.getElementById('answer'),btn=document.getElementById('send'),mic=document.getElementById('mic'),prog=document.getElementById('prog');
+var statusEl=document.getElementById('status');
+var settingsEl=document.getElementById('settings');
+var settingsBtn=document.getElementById('settingsBtn');
+var apiKeyInput=document.getElementById('apiKey');
+var settingsMsg=document.getElementById('settingsMsg');
+var KEY_LS='englishAva.openaiKey';
+var ELEVEN_KEY_LS='englishAva.elevenKey';
+var ELEVEN_VOICE_LS='englishAva.elevenVoice';
+var ELEVEN_SPEED_LS='englishAva.elevenSpeed';
+var DEFAULT_ELEVEN_VOICE='EXAVITQu4vr4xnSDxMaL';
+var DEFAULT_ELEVEN_SPEED=0.85;
+var A2HS_LS='englishAva.a2hsDismissed';
+var MAX_MS=15000;
+var GRACE_MS=700;
+var SILENCE_MS=1800;
+var SILENCE_RMS=0.02;
+var speechEpoch=0,voiceEpoch=0,dropRecording=false;
+var currentUtterance=null;
+var unlockUtterance=null;
+var cachedVoices=[];
+function dbg(msg){
+  try{console.log('[ava] '+msg);}catch(e){}
 }
-function showLessons(){
-  hide($('menu')); show($('lessonsMenu'));
+function voicePreview(voices){
+  voices=voices||[];
+  var parts=[],n=Math.min(3,voices.length),i;
+  for(i=0;i<n;i++)parts.push((voices[i].name||'?')+'/'+(voices[i].lang||'?'));
+  return 'len='+voices.length+(parts.length?' first='+parts.join(', '):'');
 }
-function showFreeTalk(){
-  hide($('menu')); show($('freeTalk'));
-  freeHistory = [];
-  $('avaReply').textContent = 'Выбери тему или напиши что-нибудь на английском.';
-}
-
-function loadSettings(){
-  $('openaiKey').value = localStorage.getItem(LS.openai) || '';
-  $('elevenKey').value = localStorage.getItem(LS.eleven) || '';
-  $('claudeKey').value = localStorage.getItem(LS.claude) || '';
-  $('elevenVoice').value = localStorage.getItem(LS.voice) || 'EXAVITQu4vr4xnSDxMaL';
-  $('elevenSpeed').value = localStorage.getItem(LS.speed) || '0.85';
-}
-function saveSettings(){
-  localStorage.setItem(LS.openai, $('openaiKey').value.trim());
-  localStorage.setItem(LS.eleven, $('elevenKey').value.trim());
-  localStorage.setItem(LS.claude, $('claudeKey').value.trim());
-  localStorage.setItem(LS.voice, $('elevenVoice').value);
-  localStorage.setItem(LS.speed, $('elevenSpeed').value);
-  $('settingsMsg').textContent = 'Сохранено';
-  setTimeout(() => $('settingsMsg').textContent = '', 2000);
-}
-function clearSettings(){
-  Object.values(LS).forEach(k => localStorage.removeItem(k));
-  loadSettings();
-  $('settingsMsg').textContent = 'Очищено';
-}
-
-$('settingsBtn').onclick = () => $('settings').classList.toggle('open');
-$('saveKeys').onclick = saveSettings;
-$('clearKeys').onclick = clearSettings;
-loadSettings();
-
-function startLesson(id){
-  currentLesson = lessons[id];
-  i = 0;
-  hide($('lessonsMenu'));
-  show($('dialogue'));
-  showQuestion();
-}
-function showQuestion(){
-  const q = currentLesson[i];
-  $('question').textContent = q.q;
-  $('feedback').style.display = 'none';
-  $('answer').value = '';
-  $('prog').textContent = `Вопрос ${i+1} из ${currentLesson.length}`;
-  speak(q.q);
-}
-function checkLesson(){
-  const v = $('answer').value.trim();
-  if (!v) return;
-  const cur = currentLesson[i];
-  if (cur.a.test(v)){
-    $('feedback').className = 'ok';
-    $('feedback').textContent = 'Correct!';
-    $('feedback').style.display = 'block';
-    setTimeout(() => {
-      i++;
-      if (i < currentLesson.length) showQuestion();
-      else {
-        $('question').textContent = 'Отлично! Урок закончен.';
-        $('feedback').innerHTML = '<button onclick="showMainMenu()" style="margin-top:8px;padding:8px 14px;border:none;border-radius:8px;background:#38bdf8;color:#0f172a;font-weight:600">В меню</button>';
-        $('prog').textContent = 'Done';
-      }
-    }, 700);
-  } else {
-    $('feedback').className = 'fix';
-    $('feedback').innerHTML = 'Почти. Подсказка: ' + cur.tip;
-    $('feedback').style.display = 'block';
-    speak('Try again. ' + cur.tip);
+function synthState(){
+  try{
+    if(!window.speechSynthesis)return 'speechSynthesis=undefined';
+    var s=window.speechSynthesis;
+    return 'speaking='+s.speaking+' pending='+s.pending+' paused='+s.paused;
+  }catch(e){
+    return 'state-error='+(e&&e.message?e.message:e);
   }
 }
-$('send').onclick = checkLesson;
-$('answer').onkeydown = e => { if (e.key === 'Enter') checkLesson(); };
-
-// Free talk with Claude
-document.querySelectorAll('#topicBtns button').forEach(btn => {
-  btn.onclick = () => startFreeTopic(btn.dataset.topic);
-});
-function startFreeTopic(topic){
-  freeHistory = [];
-  const msg = `Let's talk about ${topic}. Ask me a simple question.`;
-  sendToClaude(msg, true);
+function attachUttLog(u,label){
+  u.onstart=function(){dbg(label+' onstart');};
+  u.onend=function(){dbg(label+' onend');};
+  u.onerror=function(e){dbg(label+' onerror '+(e&&e.error?e.error:e));};
 }
-$('freeSend').onclick = () => {
-  const text = $('freeInput').value.trim();
-  if (!text) return;
-  $('freeInput').value = '';
-  sendToClaude(text, false);
-};
-$('freeInput').onkeydown = e => { if (e.key === 'Enter') $('freeSend').click(); };
-
-async function sendToClaude(userText, isStart){
-  const key = localStorage.getItem(LS.claude);
-  if (!key){
-    $('avaReply').textContent = 'Сначала вставь ключ Claude в настройках (шестерёнка).';
+function cacheVoices(){
+  try{
+    if(!window.speechSynthesis){dbg('voices loaded: speechSynthesis undefined');return [];}
+    var list=window.speechSynthesis.getVoices()||[];
+    if(list.length)cachedVoices=list;
+    dbg('voices loaded '+voicePreview(list.length?list:cachedVoices));
+    return list;
+  }catch(e){
+    dbg('getVoices error: '+(e&&e.message?e.message:e));
+    return [];
+  }
+}
+try{
+  cacheVoices();
+  if(window.speechSynthesis){
+    window.speechSynthesis.addEventListener('voiceschanged',function(){
+      dbg('voiceschanged fired');
+      cacheVoices();
+    });
+  }
+}catch(e){
+  dbg('voices init error: '+(e&&e.message?e.message:e));
+}
+function preferredVoice(){
+  var voices=cachedVoices.length?cachedVoices:[];
+  if(!voices.length){
+    try{voices=window.speechSynthesis.getVoices()||[];}catch(e){voices=[];}
+  }
+  var n,fallback=null;
+  for(n=0;n<voices.length;n++){
+    if(voices[n].lang==='en-US')return voices[n];
+    if(!fallback&&String(voices[n].lang||'').indexOf('en')===0)fallback=voices[n];
+  }
+  return fallback;
+}
+function speakBrowser(t,reason){
+  if(reason)dbg('ElevenLabs fallback: '+reason);
+  try{
+    if(!window.speechSynthesis){
+      dbg('speak: speechSynthesis undefined');
+      return;
+    }
+    var u=new SpeechSynthesisUtterance(t);
+    u.lang='en-US';
+    var rate=0.9*getElevenSpeed();
+    if(rate<0.5)rate=0.5;
+    if(rate>1.5)rate=1.5;
+    u.rate=rate;
+    u.volume=1;
+    var voice=preferredVoice();
+    if(voice)u.voice=voice;
+    currentUtterance=u;
+    attachUttLog(u,'speak');
+    dbg('before speak text='+JSON.stringify(t)+' lang='+u.lang+' rate='+u.rate+' volume='+u.volume+' voice='+(voice&&voice.name?voice.name:'default')+' speed='+getElevenSpeed());
+    setTimeout(function(){
+      try{
+        if(window.speechSynthesis.paused){
+          window.speechSynthesis.resume();
+          dbg('resume() before speak');
+        }
+        window.speechSynthesis.speak(currentUtterance);
+        dbg('after speak '+synthState());
+      }catch(e){
+        dbg('speak timeout error: '+(e&&e.message?e.message:e)+' '+synthState());
+      }
+    },0);
+  }catch(e){
+    dbg('speak error: '+(e&&e.message?e.message:e)+' '+synthState());
+  }
+}
+var elevenAudio=null;
+var elevenCache={};
+var elevenListenersBound=false;
+var SILENT_MP3='data:audio/mpeg;base64,SUQzBAAAAAAAIlRTU0UAAAAOAAADTGF2ZjYxLjcuMTAzAAAAAAAAAAAAAAD/+0DAAAAAAAAAAAAAAAAAAAAAAABJbmZvAAAADwAAAAMAAAHuAJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlMrKysrKysrKysrKysrKysrKysrKysrKysrKysrKysrKyv///////////////////////////////////////////wAAAABMYXZjNjEuMTkAAAAAAAAAAAAAAAAkAqMAAAAAAAAB7idaP3AAAAAAAP/7EMQAA8AAAaQAAAAgAAA0gAAABExBTUUzLjEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//sQxCmDwAABpAAAACAAADSAAAAEVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVX/+xDEUwPAAAGkAAAAIAAANIAAAARVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVQ==';
+function getElevenKey(){return (localStorage.getItem(ELEVEN_KEY_LS)||'').trim();}
+function getElevenVoice(){return (localStorage.getItem(ELEVEN_VOICE_LS)||DEFAULT_ELEVEN_VOICE).trim()||DEFAULT_ELEVEN_VOICE;}
+function getElevenSpeed(){
+  var n=parseFloat((localStorage.getItem(ELEVEN_SPEED_LS)||'').trim());
+  if(!isFinite(n))n=DEFAULT_ELEVEN_SPEED;
+  if(n<0.7)n=0.7;
+  if(n>1.2)n=1.2;
+  return n;
+}
+function elevenCacheKey(t){return getElevenVoice()+'|'+getElevenSpeed()+'|'+t;}
+function ensureElevenAudio(){
+  if(elevenAudio)return elevenAudio;
+  elevenAudio=new Audio();
+  elevenAudio.preload='auto';
+  elevenAudio.playsInline=true;
+  if(!elevenListenersBound){
+    elevenListenersBound=true;
+    elevenAudio.addEventListener('play',function(){dbg('audio play');});
+    elevenAudio.addEventListener('playing',function(){dbg('audio playing');});
+    elevenAudio.addEventListener('ended',function(){dbg('audio ended');});
+    elevenAudio.addEventListener('error',function(){
+      var err=elevenAudio&&elevenAudio.error;
+      var msg=err?(err.code+(err.message?' '+err.message:'')):'unknown';
+      dbg('audio error '+msg);
+    });
+  }
+  return elevenAudio;
+}
+function unlockElevenAudio(){
+  var audio=ensureElevenAudio();
+  try{
+    audio.src=SILENT_MP3;
+    var p=audio.play();
+    if(p&&p.then){
+      p.then(function(){
+        try{audio.pause();audio.currentTime=0;}catch(e){}
+        dbg('audio unlocked');
+      }).catch(function(e){
+        dbg('audio unlock play() rejected: '+(e&&e.message?e.message:e));
+      });
+    }else{
+      try{audio.pause();}catch(e){}
+      dbg('audio unlock play() no promise');
+    }
+  }catch(e){
+    dbg('audio unlock error: '+(e&&e.message?e.message:e));
+  }
+}
+function playElevenUrl(url){
+  var audio=ensureElevenAudio();
+  try{
+    try{audio.pause();}catch(e){}
+    audio.src=url;
+    var p=audio.play();
+    if(p&&p.then){
+      p.then(function(){dbg('audio play() resolved');})
+       .catch(function(e){dbg('audio play() rejected: '+(e&&e.message?e.message:e));});
+    }
+  }catch(e){
+    dbg('audio play error: '+(e&&e.message?e.message:e));
+  }
+}
+function elevenErrorMessage(status,txt){
+  var msg='HTTP '+status;
+  try{
+    var j=JSON.parse(txt);
+    var d=j&&j.detail;
+    if(typeof d==='string')msg+=' '+d;
+    else if(d&&d.message)msg+=' '+d.message;
+    else if(j&&j.message)msg+=' '+j.message;
+  }catch(e){}
+  return msg;
+}
+function speakElevenLabs(t,key){
+  var voiceId=getElevenVoice();
+  var speed=getElevenSpeed();
+  var gen=speechEpoch;
+  dbg('ElevenLabs request start voice='+voiceId+' speed='+speed+' chars='+t.length);
+  fetch('https://api.elevenlabs.io/v1/text-to-speech/'+encodeURIComponent(voiceId),{
+    method:'POST',
+    headers:{
+      'Accept':'audio/mpeg',
+      'Content-Type':'application/json',
+      'xi-api-key':key
+    },
+    body:JSON.stringify({
+      text:t,
+      model_id:'eleven_multilingual_v2',
+      voice_settings:{stability:0.5,similarity_boost:0.75,style:0.0,use_speaker_boost:true,speed:speed}
+    })
+  }).then(function(res){
+    dbg('ElevenLabs HTTP '+res.status+' '+(res.headers.get('content-type')||''));
+    if(!res.ok){
+      return res.text().then(function(txt){
+        if(gen===speechEpoch)speakBrowser(t,elevenErrorMessage(res.status,txt));
+      });
+    }
+    return res.blob().then(function(blob){
+      dbg('ElevenLabs bytes='+blob.size+' type='+(blob.type||'audio/mpeg'));
+      if(!blob.size){
+        if(gen===speechEpoch)speakBrowser(t,'empty audio body');
+        return;
+      }
+      var url=URL.createObjectURL(blob);
+      elevenCache[elevenCacheKey(t)]=url;
+      if(gen!==speechEpoch){dbg('stale ElevenLabs clip cached, not played');return;}
+      playElevenUrl(url);
+    });
+  }).catch(function(e){
+    if(gen===speechEpoch)speakBrowser(t,'network '+(e&&e.message?e.message:e));
+  });
+}
+function speak(t){
+  var key=getElevenKey();
+  if(!key){
+    speakBrowser(t,'no ElevenLabs key');
     return;
   }
-  $('avaReply').textContent = 'Ава думает...';
-  freeHistory.push({role: 'user', content: userText});
-
-  const system = `You are Ava, a friendly English teacher for a pre-intermediate Russian-speaking student. 
-Keep replies short (1-3 sentences). Ask follow-up questions. 
-If the student makes a grammar or vocabulary mistake, gently correct it and briefly explain why (in simple English or mixed). 
-Then continue the conversation naturally.`;
-
-  try {
-    const res = await fetch('https://api.anthropic.com/v1/messages', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-api-key': key,
-        'anthropic-version': '2023-06-01'
-      },
-      body: JSON.stringify({
-        model: 'claude-sonnet-4-20250514',
-        max_tokens: 300,
-        system: system,
-        messages: freeHistory
-      })
-    });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error?.message || 'API error');
-    const reply = data.content?.[0]?.text || 'Sorry, I could not answer.';
-    freeHistory.push({role: 'assistant', content: reply});
-    $('avaReply').textContent = reply;
-    speak(reply);
-  } catch (e) {
-    $('avaReply').textContent = 'Ошибка: ' + e.message;
+  if(elevenCache[elevenCacheKey(t)]){
+    dbg('ElevenLabs cache hit voice='+getElevenVoice()+' speed='+getElevenSpeed());
+    playElevenUrl(elevenCache[elevenCacheKey(t)]);
+    return;
+  }
+  speakElevenLabs(t,key);
+}
+function stopSpeech(){
+  speechEpoch++;
+  try{if(elevenAudio)elevenAudio.pause();}catch(e){}
+  try{var s=window.speechSynthesis;if(s&&(s.speaking||s.pending))s.cancel();}catch(e){}
+}
+function setStatus(text,kind){
+  if(!text){statusEl.className='';statusEl.textContent='';statusEl.style.display='none';return;}
+  statusEl.className='show'+(kind?' '+kind:'');
+  statusEl.textContent=text;
+  statusEl.style.display='block';
+}
+function getApiKey(){return (localStorage.getItem(KEY_LS)||'').trim();}
+var elevenKeyInput=document.getElementById('elevenKey');
+var anthropicKeyInput=document.getElementById('anthropicKey');
+var elevenVoiceSel=document.getElementById('elevenVoice');
+var elevenSpeedSel=document.getElementById('elevenSpeed');
+function syncSpeedSelect(){
+  var s=String(getElevenSpeed());
+  var found=false,n;
+  for(n=0;n<elevenSpeedSel.options.length;n++){
+    if(elevenSpeedSel.options[n].value===s || parseFloat(elevenSpeedSel.options[n].value)===getElevenSpeed()){
+      elevenSpeedSel.selectedIndex=n;found=true;break;
+    }
+  }
+  if(!found)elevenSpeedSel.value='0.85';
+}
+function syncVoiceSelect(){
+  var id=getElevenVoice();
+  var found=false,n;
+  for(n=0;n<elevenVoiceSel.options.length;n++){
+    if(elevenVoiceSel.options[n].value===id){found=true;break;}
+  }
+  if(!found){
+    var opt=document.createElement('option');
+    opt.value=id;opt.textContent=id;
+    elevenVoiceSel.appendChild(opt);
+  }
+  elevenVoiceSel.value=id;
+}
+function openSettings(open){
+  if(open===undefined)open=!settingsEl.classList.contains('open');
+  settingsEl.classList.toggle('open',open);
+  settingsMsg.textContent='';
+  if(open){
+    apiKeyInput.value=getApiKey();
+    elevenKeyInput.value=getElevenKey();
+    anthropicKeyInput.value=(localStorage.getItem('englishAva.anthropicKey')||'').trim();
+    syncVoiceSelect();
+    syncSpeedSelect();
   }
 }
-
-// ElevenLabs TTS
-function speak(text){
-  const key = localStorage.getItem(LS.eleven);
-  if (!key || !text) return;
-  const voice = localStorage.getItem(LS.voice) || 'EXAVITQu4vr4xnSDxMaL';
-  const speed = parseFloat(localStorage.getItem(LS.speed) || '0.85');
-  fetch(`https://api.elevenlabs.io/v1/text-to-speech/${voice}`, {
-    method: 'POST',
-    headers: {
-      'Accept': 'audio/mpeg',
-      'Content-Type': 'application/json',
-      'xi-api-key': key
-    },
-    body: JSON.stringify({
-      text: text,
-      model_id: 'eleven_multilingual_v2',
-      voice_settings: {stability: 0.5, similarity_boost: 0.75, speed: speed}
-    })
-  }).then(r => r.ok ? r.blob() : null).then(blob => {
-    if (!blob) return;
-    const url = URL.createObjectURL(blob);
-    const audio = new Audio(url);
-    audio.play().catch(() => {});
-  }).catch(() => {});
+function storeKey(name,val){
+  val=(val||'').trim();
+  if(val)localStorage.setItem(name,val);
+  else localStorage.removeItem(name);
+}
+settingsBtn.addEventListener('click',function(){openSettings();});
+document.getElementById('saveKeys').addEventListener('click',function(){
+  storeKey(KEY_LS,apiKeyInput.value);
+  storeKey(ELEVEN_KEY_LS,elevenKeyInput.value);
+  storeKey('englishAva.anthropicKey',anthropicKeyInput.value);
+  localStorage.setItem(ELEVEN_VOICE_LS,elevenVoiceSel.value||DEFAULT_ELEVEN_VOICE);
+  localStorage.setItem(ELEVEN_SPEED_LS,elevenSpeedSel.value||String(DEFAULT_ELEVEN_SPEED));
+  elevenCache={};
+  settingsMsg.style.color='#bbf7d0';
+  settingsMsg.textContent='Ключи сохранены на этом устройстве.';
+});
+document.getElementById('clearKeys').addEventListener('click',function(){
+  localStorage.removeItem(KEY_LS);
+  localStorage.removeItem(ELEVEN_KEY_LS);
+  localStorage.removeItem('englishAva.anthropicKey');
+  apiKeyInput.value='';
+  elevenKeyInput.value='';
+  anthropicKeyInput.value='';
+  elevenCache={};
+  settingsMsg.style.color='#bbf7d0';
+  settingsMsg.textContent='Ключи удалены.';
+});
+elevenVoiceSel.addEventListener('change',function(){
+  localStorage.setItem(ELEVEN_VOICE_LS,elevenVoiceSel.value||DEFAULT_ELEVEN_VOICE);
+  elevenCache={};
+});
+elevenSpeedSel.addEventListener('change',function(){
+  localStorage.setItem(ELEVEN_SPEED_LS,elevenSpeedSel.value||String(DEFAULT_ELEVEN_SPEED));
+});
+function isIos(){
+  var ua=navigator.userAgent||'';
+  if(/iPad|iPhone|iPod/.test(ua))return true;
+  return navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1;
+}
+function isStandalone(){
+  if(window.navigator.standalone===true)return true;
+  return window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches;
+}
+(function setupA2hs(){
+  var banner=document.getElementById('a2hs');
+  if(!isIos()||isStandalone()||localStorage.getItem(A2HS_LS)==='1')return;
+  banner.classList.add('show');
+  document.getElementById('a2hsDismiss').addEventListener('click',function(){
+    localStorage.setItem(A2HS_LS,'1');
+    banner.classList.remove('show');
+  });
+})();
+function pickMimeType(){
+  if(typeof MediaRecorder==='undefined')return '';
+  var prefs=['audio/webm;codecs=opus','audio/webm','audio/mp4','audio/mp4;codecs=mp4a.40.2'];
+  for(var p=0;p<prefs.length;p++){
+    if(MediaRecorder.isTypeSupported(prefs[p]))return prefs[p];
+  }
+  return '';
+}
+function extForMime(mime){
+  mime=(mime||'').toLowerCase();
+  if(mime.indexOf('mp4')!==-1)return 'mp4';
+  if(mime.indexOf('aac')!==-1||mime.indexOf('m4a')!==-1)return 'm4a';
+  if(mime.indexOf('mpeg')!==-1||mime.indexOf('mp3')!==-1)return 'mp3';
+  if(mime.indexOf('ogg')!==-1)return 'ogg';
+  if(mime.indexOf('wav')!==-1)return 'wav';
+  return 'webm';
+}
+var mediaRecorder=null,recStream=null,recChunks=[],recTimer=null,silenceTimer=null,recAudioCtx=null,recAnalyser=null,recRaf=null,recording=false,transcribing=false,recMime='';
+function cleanupRecording(){
+  if(recRaf){cancelAnimationFrame(recRaf);recRaf=null;}
+  if(recTimer){clearTimeout(recTimer);recTimer=null;}
+  if(silenceTimer){clearTimeout(silenceTimer);silenceTimer=null;}
+  if(recAudioCtx){try{recAudioCtx.close();}catch(e){}recAudioCtx=null;}
+  recAnalyser=null;
+  if(recStream){recStream.getTracks().forEach(function(t){t.stop();});recStream=null;}
+  mediaRecorder=null;
+  recording=false;
+  mic.classList.remove('rec');
+  mic.textContent='\uD83C\uDF99\uFE0F';
+}
+function stopRecording(){
+  if(!mediaRecorder||mediaRecorder.state==='inactive')return;
+  recording=false;
+  try{mediaRecorder.stop();}catch(e){cleanupRecording();setStatus('Не удалось остановить запись.','err');}
+}
+function startSilenceWatch(startedAt){
+  try{
+    recAudioCtx=new (window.AudioContext||window.webkitAudioContext)();
+    if(recAudioCtx.state==='suspended')recAudioCtx.resume();
+    var source=recAudioCtx.createMediaStreamSource(recStream);
+    recAnalyser=recAudioCtx.createAnalyser();
+    recAnalyser.fftSize=2048;
+    source.connect(recAnalyser);
+    var data=new Uint8Array(recAnalyser.fftSize);
+    var heardSpeech=false;
+    function rms(){
+      recAnalyser.getByteTimeDomainData(data);
+      var sum=0;
+      for(var n=0;n<data.length;n++){
+        var v=(data[n]-128)/128;
+        sum+=v*v;
+      }
+      return Math.sqrt(sum/data.length);
+    }
+    function loop(){
+      recRaf=requestAnimationFrame(loop);
+      if(!recording)return;
+      var elapsed=Date.now()-startedAt;
+      if(elapsed<GRACE_MS)return;
+      var level=rms();
+      if(level>=SILENCE_RMS){
+        heardSpeech=true;
+        if(silenceTimer){clearTimeout(silenceTimer);silenceTimer=null;}
+      }else if(heardSpeech&&!silenceTimer){
+        silenceTimer=setTimeout(function(){stopRecording();},SILENCE_MS);
+      }
+    }
+    loop();
+  }catch(e){}
+}
+function startRecording(){
+  if(recording||transcribing)return;
+  if(!getApiKey()){
+    setStatus('Добавьте ключ OpenAI API в настройках.','err');
+    openSettings(true);
+    return;
+  }
+  if(typeof MediaRecorder==='undefined'||!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
+    setStatus('Запись звука не поддерживается в этом браузере. Введите ответ текстом.','err');
+    return;
+  }
+  recMime=pickMimeType();
+  recChunks=[];
+  navigator.mediaDevices.getUserMedia({audio:true,video:false}).then(function(stream){
+    recStream=stream;
+    var opts=recMime?{mimeType:recMime}:undefined;
+    try{
+      mediaRecorder=opts?new MediaRecorder(stream,opts):new MediaRecorder(stream);
+    }catch(e){
+      try{mediaRecorder=new MediaRecorder(stream);}catch(e2){
+        cleanupRecording();
+        setStatus('Не удалось начать запись. Введите ответ текстом.','err');
+        return;
+      }
+    }
+    recMime=mediaRecorder.mimeType||recMime;
+    mediaRecorder.ondataavailable=function(e){
+      if(e.data&&e.data.size)recChunks.push(e.data);
+    };
+    mediaRecorder.onerror=function(){
+      cleanupRecording();
+      setStatus('Ошибка записи. Попробуйте ещё раз.','err');
+    };
+    mediaRecorder.onstop=function(){
+      var chunks=recChunks.slice();
+      var mime=recMime||((chunks[0]&&chunks[0].type)||'audio/webm');
+      cleanupRecording();
+      if(dropRecording){dropRecording=false;return;}
+      var blob=new Blob(chunks,{type:mime});
+      if(!blob.size){
+        setStatus('Пустая запись. Попробуйте ещё раз.','err');
+        return;
+      }
+      transcribeBlob(blob,mime);
+    };
+    recording=true;
+    mic.classList.add('rec');
+    mic.textContent='\uD83D\uDD34';
+    setStatus('Запись… Нажмите ещё раз, чтобы остановить.','rec');
+    var startedAt=Date.now();
+    startSilenceWatch(startedAt);
+    recTimer=setTimeout(function(){stopRecording();},MAX_MS);
+    try{mediaRecorder.start();}catch(e){
+      cleanupRecording();
+      setStatus('Не удалось начать запись. Введите ответ текстом.','err');
+    }
+  }).catch(function(){
+    cleanupRecording();
+    setStatus('Нет доступа к микрофону. Разрешите доступ и попробуйте снова.','err');
+  });
+}
+function transcribeBlob(blob,mime){
+  var key=getApiKey();
+  if(!key){
+    setStatus('Добавьте ключ OpenAI API в настройках.','err');
+    openSettings(true);
+    return;
+  }
+  transcribing=true;
+  mic.disabled=true;
+  setStatus('Распознаю речь…','wait');
+  var ep=voiceEpoch;
+  var form=new FormData();
+  form.append('file',blob,'speech.'+extForMime(mime));
+  form.append('model','whisper-1');
+  form.append('language','en');
+  fetch('https://api.openai.com/v1/audio/transcriptions',{
+    method:'POST',
+    headers:{Authorization:'Bearer '+key},
+    body:form
+  }).then(function(res){
+    if(res.status===401){
+      setStatus('Ключ API недействителен. Проверьте его в настройках.','err');
+      openSettings(true);
+      return null;
+    }
+    if(!res.ok){
+      return res.json().catch(function(){return {};}).then(function(j){
+        var msg=(j&&j.error&&j.error.message)?j.error.message:'';
+        setStatus('Не удалось распознать речь'+(msg?': '+msg:'. Попробуйте ещё раз.'), 'err');
+        return null;
+      });
+    }
+    return res.json();
+  }).then(function(data){
+    if(!data)return;
+    var text=(data.text||'').trim();
+    if(!text){
+      setStatus('Речь не распознана. Попробуйте ещё раз или введите ответ текстом.','err');
+      return;
+    }
+    if(ep!==voiceEpoch)return;
+    setStatus('','');
+    onVoiceText(text);
+  }).catch(function(){
+    setStatus('Нет сети или сервер не отвечает. Попробуйте ещё раз.','err');
+  }).then(function(){
+    transcribing=false;
+    mic.disabled=busy;
+  });
+}
+mic.addEventListener('click',function(){
+  if(transcribing)return;
+  if(recording||(mediaRecorder&&mediaRecorder.state==='recording')){stopRecording();return;}
+  startRecording();
+});
+inp.addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();btn.click();}});
+if('serviceWorker' in navigator){
+  navigator.serviceWorker.register('./sw.js').catch(function(){});
+}
+/* ===== App: screens, Claude, lessons, free talk ===== */
+var ANTHROPIC_KEY_LS='englishAva.anthropicKey';
+var LESSON_LS_PREFIX='englishAva.lesson.';
+var CLAUDE_MODEL='claude-sonnet-4-5';
+function getAnthropicKey(){return (localStorage.getItem(ANTHROPIC_KEY_LS)||'').trim();}
+var ioBlock=document.getElementById('ioBlock');
+var lessonIO=document.getElementById('lessonIO');
+var chatIO=document.getElementById('chatIO');
+var currentScreen='scrWelcome';
+var currentSend=null;
+var busy=false;
+function normalizeText(s){return String(s||'').replace(/[\u2018\u2019\u02BC]/g,"'");}
+function setBusy(b,text){
+  busy=b;
+  inp.disabled=b;
+  btn.disabled=b;
+  mic.disabled=b||transcribing;
+  if(b&&text)setStatus(text,'wait');
+  else if(!b)setStatus('','');
+}
+function abortVoice(){
+  voiceEpoch++;
+  if(recording||(mediaRecorder&&mediaRecorder.state==='recording')){
+    dropRecording=true;
+    stopRecording();
+  }
+  setStatus('','');
+}
+function setScreen(id){
+  var all=document.querySelectorAll('.screen');
+  for(var n=0;n<all.length;n++)all[n].classList.remove('active');
+  document.getElementById(id).classList.add('active');
+  currentScreen=id;
+}
+function showScreen(id){
+  stopSpeech();
+  abortVoice();
+  busy=false;
+  chatBusy=false;
+  chatLoading.classList.remove('show');
+  inp.disabled=false;
+  btn.disabled=false;
+  mic.disabled=transcribing;
+  inp.value='';
+  setScreen(id);
+}
+btn.addEventListener('click',function(){
+  if(busy)return;
+  var v=inp.value.trim();
+  if(!v)return;
+  if(currentSend)currentSend(v);
+});
+function onVoiceText(text){
+  inp.value=text;
+  if(currentSend&&!busy)currentSend(text);
 }
 
-showMainMenu();
+/* ---- Claude ---- */
+function claudeError(code,message){return {code:code,message:message};}
+function callClaude(system,messages,maxTokens){
+  var key=getAnthropicKey();
+  if(!key){
+    return Promise.reject(claudeError('nokey','Добавьте ключ Claude (Anthropic) в настройках ⚙.'));
+  }
+  return fetch('https://api.anthropic.com/v1/messages',{
+    method:'POST',
+    headers:{
+      'x-api-key':key,
+      'anthropic-version':'2023-06-01',
+      'content-type':'application/json',
+      'anthropic-dangerous-direct-browser-access':'true'
+    },
+    body:JSON.stringify({model:CLAUDE_MODEL,max_tokens:maxTokens,system:system,messages:messages})
+  }).then(function(res){
+    return res.text().then(function(txt){
+      var j=null;
+      try{j=JSON.parse(txt);}catch(e){}
+      if(res.status===401){
+        throw claudeError('401','Ключ Claude недействителен. Проверьте его в настройках ⚙.');
+      }
+      if(!res.ok){
+        var m=(j&&j.error&&j.error.message)?': '+j.error.message:'';
+        throw claudeError('http','Ошибка Claude (HTTP '+res.status+')'+m);
+      }
+      var out='';
+      if(j&&j.content){
+        for(var n=0;n<j.content.length;n++){
+          if(j.content[n].type==='text')out+=j.content[n].text;
+        }
+      }
+      out=out.trim();
+      if(!out)throw claudeError('empty','Claude вернул пустой ответ. Попробуйте ещё раз.');
+      return out;
+    });
+  },function(){
+    throw claudeError('network','Нет сети или Claude не отвечает. Проверьте подключение и попробуйте ещё раз.');
+  });
+}
+
+/* ---- Lessons ---- */
+var ADJECTIVES=['friendly','kind','shy','funny','serious','polite','rude','lazy','hard-working','hardworking','creative','patient','impatient','confident','generous','talkative','quiet','outgoing','honest','clever','intelligent','cheerful','calm','nervous','selfish','easy-going','easygoing','helpful','sociable','reliable','ambitious','careful','brave','moody','curious','organised','organized','smart','crazy','mean','cool','active','relaxed','optimistic','pessimistic'];
+function countAdjectives(v){
+  var words=normalizeText(v).toLowerCase().split(/[^a-z-]+/),seen={},c=0,n;
+  for(n=0;n<words.length;n++){
+    if(words[n]&&ADJECTIVES.indexOf(words[n])!==-1&&!seen[words[n]]){seen[words[n]]=1;c++;}
+  }
+  return c;
+}
+function practiceItem(k){
+  return {
+    q:questions[k].q,
+    ru:'Ответьте полным предложением.',
+    tip:questions[k].tip,
+    ref:questions[k].tip.replace(/^Say:\s*/,''),
+    ok:function(v){return questions[k].a.test(v);}
+  };
+}
+var LESSONS=[
+  {id:'1a',title:'1A Personality adjectives',items:[
+    {q:"Think about a person who always helps other people. Which personality adjective describes this person?",
+     ru:'Подберите прилагательное характера: человек, который всегда помогает другим.',
+     tip:'Say: My friend is kind.',ref:'My friend is kind (or helpful, generous).',
+     ok:function(v){return /\b(kind|helpful|generous|caring|friendly|thoughtful|nice|good-hearted|selfless)\b/i.test(v);}},
+    {q:"What is the opposite of 'polite'?",
+     ru:'Назовите противоположное слово к «polite» (вежливый).',
+     tip:'Say: The opposite is rude.',ref:'Rude (or impolite).',
+     ok:function(v){return /\b(rude|impolite)\b/i.test(v);}},
+    {q:"My sister never stops talking. She talks to everyone all the time. She is very … what?",
+     ru:'Подставьте прилагательное: очень разговорчивая.',
+     tip:'Say: She is very talkative.',ref:'She is very talkative.',
+     ok:function(v){return /\b(talkative|chatty)\b/i.test(v);}},
+    {q:"Describe yourself with two personality adjectives. Start with: I am …",
+     ru:'Опишите себя двумя прилагательными характера: «I am … and …».',
+     tip:'Say: I am friendly and patient.',ref:'I am friendly and patient.',
+     ok:function(v){return /\b(i am|i'm|im)\b/i.test(normalizeText(v))&&countAdjectives(v)>=2;}},
+    {q:"A person works very hard and never gives up. Which adjective fits best: lazy, hard-working or shy?",
+     ru:'Выберите подходящее прилагательное из трёх.',
+     tip:'Say: Hard-working.',ref:'Hard-working.',
+     ok:function(v){return /hard[\s-]?working/i.test(v);}}
+  ]},
+  {id:'1b',title:'1B Present simple & continuous',items:[
+    {q:"Which sentence is correct: 'She works in a bank every day' or 'She is working in a bank every day'?",
+     ru:'Выберите верное предложение (регулярное действие — Present simple).',
+     tip:'Say: She works in a bank every day.',ref:'She works in a bank every day.',
+     ok:function(v){return /\bworks\b/i.test(v)&&!/\bis working\b/i.test(v);}},
+    {q:"What are you doing right now? Answer with: I am … -ing",
+     ru:'Что вы делаете прямо сейчас? Используйте Present continuous.',
+     tip:'Say: I am answering a question.',ref:'I am answering a question.',
+     ok:function(v){return /\b(i am|i'm)\s+\w+ing\b/i.test(normalizeText(v));}},
+    {q:"Ask me a question about my habits. Start with: How often do you …?",
+     ru:'Задайте вопрос о привычках: «How often do you …?».',
+     tip:'Say: How often do you drink coffee?',ref:'How often do you drink coffee?',
+     ok:function(v){return /\bhow often do you \w+/i.test(v);}},
+    {q:"Find the mistake and say the correct sentence: 'He go to school by bus.'",
+     ru:'Исправьте ошибку (he/she/it в Present simple).',
+     tip:'Say: He goes to school by bus.',ref:'He goes to school by bus.',
+     ok:function(v){return /\bhe goes to school by bus\b/i.test(v);}},
+    {q:"Find the mistake and say the correct sentence: 'I am knowing the answer.'",
+     ru:'Исправьте ошибку (глагол состояния know обычно не используется в Continuous).',
+     tip:'Say: I know the answer.',ref:'I know the answer.',
+     ok:function(v){return /\bi know the answer\b/i.test(v);}}
+  ]},
+  {id:'practice',title:'Practice dialogue',items:[
+    practiceItem(0),practiceItem(1),practiceItem(2),practiceItem(3),practiceItem(4)
+  ]}
+];
+function lessonById(id){
+  for(var n=0;n<LESSONS.length;n++)if(LESSONS[n].id===id)return LESSONS[n];
+  return null;
+}
+function loadLessonState(id){
+  var st={i:0,done:false,score:0};
+  try{
+    var raw=localStorage.getItem(LESSON_LS_PREFIX+id);
+    if(raw){
+      var j=JSON.parse(raw);
+      if(j&&typeof j==='object'){
+        st.i=Math.max(0,parseInt(j.i,10)||0);
+        st.done=!!j.done;
+        st.score=Math.max(0,parseInt(j.score,10)||0);
+      }
+    }
+  }catch(e){}
+  var len=lessonById(id).items.length;
+  if(st.i>=len&&!st.done)st.i=0;
+  return st;
+}
+function saveLessonState(id,st){
+  try{localStorage.setItem(LESSON_LS_PREFIX+id,JSON.stringify({i:st.i,done:st.done,score:st.score}));}catch(e){}
+}
+function resetLessonState(id){
+  try{localStorage.removeItem(LESSON_LS_PREFIX+id);}catch(e){}
+}
+function renderLessonList(){
+  var list=document.getElementById('lessonList');
+  list.textContent='';
+  LESSONS.forEach(function(L){
+    var st=loadLessonState(L.id);
+    var row=document.createElement('div');
+    row.className='lesson-item';
+    var open=document.createElement('button');
+    open.type='button';
+    open.className='open';
+    open.setAttribute('data-lesson',L.id);
+    var title=document.createElement('span');
+    title.textContent=L.title;
+    var badge=document.createElement('span');
+    badge.className='badge';
+    if(st.done){
+      badge.className='badge done';
+      badge.textContent='\u2713 '+st.score+'/'+L.items.length;
+    }else if(st.i>0){
+      badge.textContent=st.i+'/'+L.items.length;
+    }else{
+      badge.textContent='0/'+L.items.length;
+    }
+    open.appendChild(title);
+    open.appendChild(badge);
+    open.addEventListener('click',function(){openLesson(L.id);});
+    row.appendChild(open);
+    if(st.done||st.i>0){
+      var reset=document.createElement('button');
+      reset.type='button';
+      reset.className='reset';
+      reset.textContent='Сбросить';
+      reset.addEventListener('click',function(){
+        resetLessonState(L.id);
+        renderLessonList();
+      });
+      row.appendChild(reset);
+    }
+    list.appendChild(row);
+  });
+}
+function openLessonList(){
+  showScreen('scrLessons');
+  renderLessonList();
+}
+var curLesson=null,curState=null,curTries=0,curItemDone=false;
+function lessonQuestionText(){return curLesson.items[curState.i].q;}
+function openLesson(id){
+  curLesson=lessonById(id);
+  curState=loadLessonState(id);
+  showScreen('scrLesson');
+  lessonIO.appendChild(ioBlock);
+  inp.placeholder='Type or tap the mic...';
+  currentSend=lessonSubmit;
+  document.getElementById('lessonTitle').textContent=curLesson.title;
+  renderLessonStep();
+}
+function renderLessonStep(){
+  var fbEl=document.getElementById('feedback');
+  fbEl.style.display='none';
+  fbEl.textContent='';
+  inp.value='';
+  curTries=0;
+  curItemDone=false;
+  var total=curLesson.items.length;
+  if(curState.done){
+    renderLessonDone();
+    return;
+  }
+  ioBlock.style.display='block';
+  document.getElementById('replayBtn').style.display='block';
+  var item=curLesson.items[curState.i];
+  qEl.textContent=item.q;
+  document.getElementById('questionRu').textContent=item.ru||'';
+  prog.textContent='Question '+(curState.i+1)+' of '+total;
+  speak(item.q);
+}
+function renderLessonDone(){
+  var total=curLesson.items.length;
+  ioBlock.style.display='none';
+  document.getElementById('replayBtn').style.display='none';
+  qEl.textContent='Урок пройден \u2713 Правильно с первого раза: '+curState.score+' из '+total+'.';
+  document.getElementById('questionRu').textContent='';
+  prog.textContent='Done';
+  var fbEl=document.getElementById('feedback');
+  fbEl.className='ok';
+  fbEl.textContent='Отличная работа!';
+  var again=document.createElement('button');
+  again.type='button';
+  again.textContent='Пройти заново';
+  again.addEventListener('click',function(){
+    resetLessonState(curLesson.id);
+    curState=loadLessonState(curLesson.id);
+    renderLessonStep();
+  });
+  fbEl.appendChild(again);
+  fbEl.style.display='block';
+  speak('Excellent! You finished the lesson.');
+}
+document.getElementById('replayBtn').addEventListener('click',function(){
+  if(curLesson&&!curState.done)speak(lessonQuestionText());
+});
+function localCheck(item,v){
+  try{return !!item.ok(normalizeText(v));}catch(e){return false;}
+}
+function parseClaudeVerdict(text){
+  var first=text.trim().split(/\r?\n/)[0].trim().toUpperCase();
+  var verdict=null;
+  if(/^OK\b/.test(first))verdict=true;
+  else if(/^RETRY\b/.test(first))verdict=false;
+  if(verdict===null)return null;
+  var rest=text.trim().split(/\r?\n/).slice(1).join(' ').trim();
+  return {ok:verdict,msg:rest};
+}
+function checkLessonAnswer(L,item,v){
+  var local=localCheck(item,v);
+  if(!getAnthropicKey()){
+    return Promise.resolve({ok:local,msg:'',via:'local'});
+  }
+  var system='You check short spoken or typed answers of a Russian-speaking Pre-Intermediate English student. '
+    +'Lesson: '+L.title+'. Question given to the student: '+item.q+' Example of a good answer: '+item.ref+' '
+    +'Decide whether the student\'s answer is acceptable: it must answer this question correctly and be grammatically fine; '
+    +'ignore capitalization, punctuation and speech-recognition typos; accept other correct answers, not only the example. '
+    +'Reply format: the FIRST line is exactly OK or RETRY. Then write 1-2 short sentences in Russian: '
+    +'if OK, a brief praise and, if useful, one small correction; if RETRY, explain the mistake and give a hint without the full answer.';
+  return callClaude(system,[{role:'user',content:'Student answer: '+v}],250).then(function(text){
+    var verdict=parseClaudeVerdict(text);
+    if(!verdict)return {ok:local,msg:'',via:'local',note:'Ответ Claude не распознан, использована простая проверка.'};
+    verdict.via='claude';
+    return verdict;
+  },function(err){
+    return {ok:local,msg:'',via:'local',note:'Claude недоступен ('+err.message+') Использована простая проверка.'};
+  });
+}
+function lessonSubmit(v){
+  if(curItemDone||curState.done)return;
+  var L=curLesson,item=L.items[curState.i];
+  curTries++;
+  setBusy(true,'Проверяю…');
+  var myLesson=L,myIndex=curState.i;
+  checkLessonAnswer(L,item,v).then(function(res){
+    if(curLesson!==myLesson||curState.i!==myIndex||currentScreen!=='scrLesson')return;
+    setBusy(false);
+    showLessonResult(item,res);
+  });
+}
+function showLessonResult(item,res){
+  var fbEl=document.getElementById('feedback');
+  fbEl.textContent='';
+  var textEl=document.createElement('div');
+  var extra=[];
+  if(res.msg)extra.push(res.msg);
+  if(res.note)extra.push(res.note);
+  if(res.ok){
+    fbEl.className='ok';
+    textEl.textContent='Верно! '+extra.join(' ');
+    curItemDone=true;
+    if(curTries===1)curState.score++;
+    speak('Great job!');
+    fbEl.appendChild(textEl);
+    addNextButton(fbEl,false);
+  }else{
+    fbEl.className='fix';
+    if(res.via==='local'&&!res.msg)extra.unshift('Почти! Попробуйте ещё раз.');
+    textEl.textContent=extra.join(' ')+(curTries<2?' '+item.tip:'');
+    fbEl.appendChild(textEl);
+    if(curTries>=2){
+      var ans=document.createElement('div');
+      ans.style.marginTop='6px';
+      ans.textContent='Пример ответа: '+item.ref;
+      fbEl.appendChild(ans);
+      curItemDone=true;
+      addNextButton(fbEl,true);
+    }else{
+      speak('Try again.');
+    }
+  }
+  fbEl.style.display='block';
+}
+function addNextButton(fbEl,skipped){
+  var last=curState.i>=curLesson.items.length-1;
+  var b=document.createElement('button');
+  b.type='button';
+  b.textContent=last?'Завершить':'Дальше \u2192';
+  b.addEventListener('click',function(){
+    if(last){
+      curState.done=true;
+      curState.i=curLesson.items.length;
+    }else{
+      curState.i++;
+    }
+    saveLessonState(curLesson.id,curState);
+    renderLessonStep();
+  });
+  fbEl.appendChild(b);
+}
+document.getElementById('lessonBack').addEventListener('click',openLessonList);
+
+/* ---- Free talk ---- */
+var TOPICS=['Daily routine','Family','Free time','Food','Travel','Work','Past experiences','Future plans','Opinions','Weather'];
+var chatTopic='',chatHistory=[],chatBusy=false;
+var chatLog=document.getElementById('chatLog');
+var chatLoading=document.getElementById('chatLoading');
+function renderTopics(){
+  var box=document.getElementById('topicBtns');
+  box.textContent='';
+  TOPICS.forEach(function(t){
+    var b=document.createElement('button');
+    b.type='button';
+    b.textContent=t;
+    b.addEventListener('click',function(){startChat(t);});
+    box.appendChild(b);
+  });
+  var r=document.createElement('button');
+  r.type='button';
+  r.className='rand';
+  r.textContent='\uD83C\uDFB2 Случайная';
+  r.addEventListener('click',function(){
+    startChat(TOPICS[Math.floor(Math.random()*TOPICS.length)]);
+  });
+  box.appendChild(r);
+}
+function openTopics(){
+  showScreen('scrTopics');
+  document.getElementById('topicMsg').textContent='';
+  renderTopics();
+}
+function chatSystemPrompt(topic){
+  return 'You are Ava, a friendly English teacher for a Russian-speaking Pre-Intermediate (A2-B1) student. '
+   +'Hold a lively, natural conversation on the topic: '+topic+'. Rules: '
+   +'1) Ask exactly ONE question at a time. Keep every message short (2-4 sentences) and use simple English. '
+   +'2) You start the conversation yourself: a short greeting and your first question. '
+   +'3) If the student\'s last message contains a mistake, first answer naturally in English, then on a NEW line start with the marker \uD83D\uDCA1 '
+   +'and give a brief correction with a short grammar explanation IN RUSSIAN. If there is no mistake, do not write a \uD83D\uDCA1 line. '
+   +'4) The English part before \uD83D\uDCA1 must not contain Russian. '
+   +'5) No markdown, no lists, no emoji except the \uD83D\uDCA1 marker.';
+}
+function splitReply(text){
+  var eng=text,expl='';
+  var idx=text.indexOf('\uD83D\uDCA1');
+  if(idx>=0){
+    eng=text.slice(0,idx);
+    expl=text.slice(idx+2).trim();
+  }
+  var keep=[],moved=[];
+  eng.split(/\r?\n/).forEach(function(line){
+    if(/[\u0400-\u04FF]/.test(line))moved.push(line.trim());
+    else keep.push(line);
+  });
+  if(moved.length)expl=(expl?expl+' ':'')+moved.join(' ');
+  eng=keep.join('\n').replace(/[*_`#]/g,'').trim();
+  return {eng:eng,expl:expl};
+}
+function addBubble(kind,text,expl){
+  var d=document.createElement('div');
+  d.className='bubble '+kind;
+  var t=document.createElement('div');
+  t.textContent=text;
+  d.appendChild(t);
+  if(expl){
+    var e=document.createElement('div');
+    e.className='expl';
+    e.textContent='\uD83D\uDCA1 '+expl;
+    d.appendChild(e);
+  }
+  chatLog.appendChild(d);
+  chatLog.scrollTop=chatLog.scrollHeight;
+  return d;
+}
+function setChatBusy(b){
+  chatBusy=b;
+  chatLoading.classList.toggle('show',b);
+  inp.disabled=b;
+  btn.disabled=b;
+  mic.disabled=b||transcribing;
+  busy=b;
+}
+function startChat(topic){
+  if(!getAnthropicKey()){
+    document.getElementById('topicMsg').textContent='Добавьте ключ Claude (Anthropic) в настройках ⚙, чтобы начать разговор.';
+    openSettings(true);
+    return;
+  }
+  chatTopic=topic;
+  chatHistory=[{role:'user',content:'Please start the conversation. Topic: '+topic+'.'}];
+  showScreen('scrChat');
+  chatIO.appendChild(ioBlock);
+  ioBlock.style.display='block';
+  inp.placeholder='Write in English or tap the mic...';
+  currentSend=chatSend;
+  chatLog.textContent='';
+  document.getElementById('chatTitle').textContent='Свободный разговор · '+topic;
+  requestChatReply(null);
+}
+function requestChatReply(restoreText){
+  setChatBusy(true);
+  var topic=chatTopic;
+  var history=chatHistory;
+  callClaude(chatSystemPrompt(topic),history,400).then(function(text){
+    if(currentScreen!=='scrChat'||history!==chatHistory)return;
+    chatHistory.push({role:'assistant',content:text});
+    var parts=splitReply(text);
+    addBubble('ava',parts.eng||text,parts.expl);
+    setChatBusy(false);
+    if(parts.eng)speak(parts.eng);
+  },function(err){
+    if(currentScreen!=='scrChat'||history!==chatHistory)return;
+    setChatBusy(false);
+    if(chatHistory.length>1){
+      chatHistory.pop();
+      if(restoreText)inp.value=restoreText;
+      addBubble('err',err.message);
+    }else{
+      var bub=addBubble('err',err.message);
+      var retry=document.createElement('button');
+      retry.type='button';
+      retry.textContent='Повторить';
+      retry.addEventListener('click',function(){
+        bub.parentNode.removeChild(bub);
+        requestChatReply(null);
+      });
+      bub.appendChild(retry);
+    }
+    if(err.code==='nokey'||err.code==='401')openSettings(true);
+  });
+}
+function chatSend(v){
+  if(chatBusy)return;
+  chatHistory.push({role:'user',content:v});
+  addBubble('me',v);
+  inp.value='';
+  requestChatReply(v);
+}
+document.getElementById('chatBack').addEventListener('click',function(){showScreen('scrMenu');});
+document.getElementById('chatTopic').addEventListener('click',openTopics);
+document.getElementById('topicsBack').addEventListener('click',function(){showScreen('scrMenu');});
+
+/* ---- Menu + Start ---- */
+document.getElementById('menuLessons').addEventListener('click',openLessonList);
+document.getElementById('menuFree').addEventListener('click',openTopics);
+document.getElementById('lessonsBack').addEventListener('click',function(){showScreen('scrMenu');});
+lessonIO.appendChild(ioBlock);
+var startBtn=document.getElementById('startBtn');
+startBtn.addEventListener('click',function(){
+  dbg('Start tap');
+  unlockElevenAudio();
+  try{
+    if(window.speechSynthesis){
+      window.speechSynthesis.cancel();
+      unlockUtterance=new SpeechSynthesisUtterance('.');
+      unlockUtterance.volume=0.01;
+      unlockUtterance.lang='en-US';
+      attachUttLog(unlockUtterance,'unlock');
+      window.speechSynthesis.speak(unlockUtterance);
+    }
+  }catch(e){
+    dbg('Start unlock error: '+(e&&e.message?e.message:e));
+  }
+  setScreen('scrMenu');
+});
+
 </script>
 </body>
 </html>

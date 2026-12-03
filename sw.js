@@ -1,11 +1,12 @@
-const CACHE_NAME = 'english-ava-v9';
+const CACHE_NAME = 'english-ava-v10';
 const SHELL = [
   './',
   './index.html',
   './english_ava.html',
   './manifest.json',
   './icon-192.png',
-  './icon-512.png'
+  './icon-512.png',
+  './ava_avatar.jpg'
 ];
 
 self.addEventListener('install', function (event) {
