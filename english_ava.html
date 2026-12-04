@@ -888,6 +888,34 @@ var LESSONS=[
      tip:'Say: I know the answer.',ref:'I know the answer.',
      ok:function(v){return /\bi know the answer\b/i.test(v);}}
   ]},
+  
+  {id:'2a',title:'2A Landscapes (p.18-19)',items:[
+    {q:"Match the nouns to the photos. Which words can go with a forest photo? (cave, cliff, desert, forest, hill, lake, mountain, ocean, river, rocks, shore, stream, valley, volcano, waterfall)",
+     ru:'Задание 2: какие слова из списка подходят к лесу / горам / реке? Назовите 3-4.',
+     tip:'Example: forest, river, rocks, stream',
+     ref:'forest, river, rocks, stream / hill, mountain, valley',
+     ok:function(v){return /forest|river|mountain|hill|rocks|stream|valley/i.test(v);}},
+    {q:"Find three pairs of opposite adjectives from this list: dark, deep, icy, low, narrow, rocky, shallow, steep, tall, wide",
+     ru:'Задание 3: найдите 3 пары противоположных прилагательных.',
+     tip:'Example: deep – shallow, narrow – wide, low – tall',
+     ref:'deep/shallow, narrow/wide, low/tall (or steep/flat but flat is not in list)',
+     ok:function(v){return /(deep.*shallow|shallow.*deep)/i.test(v) && /(narrow.*wide|wide.*narrow)/i.test(v);}},
+    {q:"Exercise 5: You will hear 4 adverts. Match three of them with the photos. Which photo shows kayaking on icy lakes?",
+     ru:'Задание 5: какая фотография подходит к рекламе про каякинг по ледяным озёрам?',
+     tip:'Say the letter of the photo (A, B, C, D or E)',
+     ref:'(Depends on the book photos — usually the cold mountain/lake one)',
+     ok:function(v){return /[a-e]/i.test(v);}},
+    {q:"Complete: Kayak across ___ lakes and ___ rivers. (use adjectives from exercise 3)",
+     ru:'Задание 6, предложение 1: Kayak across ___ lakes and ___ rivers.',
+     tip:'Say: icy ... shallow',
+     ref:'Kayak across icy lakes and shallow rivers.',
+     ok:function(v){return /icy/i.test(v) && /shallow/i.test(v);}},
+    {q:"Complete: Explore the caves ___ the coast of Mexico. (preposition)",
+     ru:'Задание 6: Explore the caves ___ the coast of Mexico.',
+     tip:'Say: along / near / off',
+     ref:'Explore the caves along/near the coast of Mexico.',
+     ok:function(v){return /(along|near|off|on)/i.test(v);}}
+  ]},
   {id:'practice',title:'Practice dialogue',items:[
     practiceItem(0),practiceItem(1),practiceItem(2),practiceItem(3),practiceItem(4)
   ]}
