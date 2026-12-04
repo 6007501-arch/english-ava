@@ -1152,7 +1152,7 @@ function chatSystemPrompt(topic){
    +'1) Ask exactly ONE question at a time. Keep every message short (2-4 sentences) and use simple English. '
    +'2) You start the conversation yourself: a short greeting and your first question. '
    +'3) If the student\'s last message contains a mistake, first answer naturally in English, then on a NEW line start with the marker \uD83D\uDCA1 '
-   +'and give a brief correction with a short grammar explanation IN RUSSIAN. If there is no mistake, do not write a \uD83D\uDCA1 line. '
+   +'and give a brief but COMPLETE correction with a short grammar explanation IN RUSSIAN. Do not cut the explanation mid-sentence. If there is no mistake, do not write a \uD83D\uDCA1 line. '
    +'4) The English part before \uD83D\uDCA1 must not contain Russian. '
    +'5) No markdown, no lists, no emoji except the \uD83D\uDCA1 marker.';
 }
@@ -1272,7 +1272,7 @@ function requestChatReply(restoreText){
   setChatBusy(true);
   var topic=chatTopic;
   var history=chatHistory;
-  callClaude(chatSystemPrompt(topic),history,400).then(function(text){
+  callClaude(chatSystemPrompt(topic),history,700).then(function(text){
     if(currentScreen!=='scrChat'||history!==chatHistory)return;
     chatHistory.push({role:'assistant',content:text});
     var parts=splitReply(text);
