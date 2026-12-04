@@ -1172,21 +1172,76 @@ function splitReply(text){
   eng=keep.join('\n').replace(/[*_`#]/g,'').trim();
   return {eng:eng,expl:expl};
 }
+var WORD_LS='ava.newWords';
+function loadWords(){try{return JSON.parse(localStorage.getItem(WORD_LS)||'[]');}catch(e){return [];}}
+function saveWord(en,ru){
+  var w=loadWords();
+  if(!w.some(function(x){return x.en.toLowerCase()===en.toLowerCase();})){
+    w.unshift({en:en,ru:ru,t:Date.now()});
+    if(w.length>40)w=w.slice(0,40);
+    localStorage.setItem(WORD_LS,JSON.stringify(w));
+  }
+}
 function addBubble(kind,text,expl){
   var d=document.createElement('div');
   d.className='bubble '+kind;
   var t=document.createElement('div');
   t.textContent=text;
+  if(kind==='ava'){
+    t.style.userSelect='text';
+    t.style.webkitUserSelect='text';
+    t.addEventListener('mouseup',function(){handleSelect(t);});
+    t.addEventListener('touchend',function(){setTimeout(function(){handleSelect(t);},100);});
+  }
   d.appendChild(t);
   if(expl){
     var e=document.createElement('div');
     e.className='expl';
-    e.textContent='\uD83D\uDCA1 '+expl;
+    e.textContent='💡 '+expl;
     d.appendChild(e);
   }
   chatLog.appendChild(d);
   chatLog.scrollTop=chatLog.scrollHeight;
   return d;
+}
+function handleSelect(el){
+  var sel=window.getSelection();
+  var str=(sel&&sel.toString()||'').trim();
+  if(!str||str.length>80)return;
+  var btn=document.createElement('button');
+  btn.textContent='Перевести «'+str+'»';
+  btn.style.cssText='margin-top:6px;padding:6px 10px;border:none;border-radius:8px;background:#38bdf8;color:#0f172a;font-size:13px;cursor:pointer';
+  btn.onclick=function(){
+    btn.disabled=true;
+    btn.textContent='Перевожу...';
+    translateWord(str).then(function(ru){
+      var box=document.createElement('div');
+      box.style.cssText='margin-top:6px;padding:8px;background:#0f172a;border-radius:8px;font-size:13px';
+      box.innerHTML='<b>'+str+'</b> → '+ru+' <span style="color:#86efac;font-size:11px">(добавлено в список)</span>';
+      btn.parentNode.insertBefore(box,btn.nextSibling);
+      btn.remove();
+      saveWord(str,ru);
+    }).catch(function(){btn.textContent='Ошибка';});
+  };
+  // remove previous translate buttons
+  var old=el.parentNode.querySelectorAll('button');
+  old.forEach(function(b){if(b.textContent.indexOf('Перевести')===0)b.remove();});
+  el.parentNode.appendChild(btn);
+}
+function translateWord(word){
+  var key=getAnthropicKey();
+  if(!key)return Promise.reject();
+  return fetch('https://api.anthropic.com/v1/messages',{
+    method:'POST',
+    headers:{'Content-Type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01'},
+    body:JSON.stringify({
+      model:CLAUDE_MODEL,
+      max_tokens:60,
+      messages:[{role:'user',content:'Translate this English word or short phrase to Russian. Reply with ONLY the Russian translation, nothing else: '+word}]
+    })
+  }).then(function(r){return r.json();}).then(function(d){
+    return (d.content&&d.content[0]&&d.content[0].text||'').trim()||'?';
+  });
 }
 function setChatBusy(b){
   chatBusy=b;
