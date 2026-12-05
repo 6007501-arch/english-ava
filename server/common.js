@@ -24,6 +24,12 @@ function loadEnv() {
     PORT: parseInt(get('PORT', '3240'), 10),
     DATA_DIR: get('DATA_DIR', '/opt/ailang/data'),
     ALLOWED_ORIGIN: get('ALLOWED_ORIGIN', 'https://ailang.beautiful-rest.com'),
+    ANTHROPIC_BASE: get('ANTHROPIC_BASE', 'https://api.anthropic.com'),
+    OPENAI_BASE: get('OPENAI_BASE', 'https://api.openai.com'),
+    ELEVEN_BASE: get('ELEVEN_BASE', 'https://api.elevenlabs.io'),
+    PRICES_JSON: get('PRICES_JSON', ''),
+    PRICE_WHISPER_PER_MIN: parseFloat(get('PRICE_WHISPER_PER_MIN', '0.006')),
+    PRICE_TTS_PER_1K_CHARS: parseFloat(get('PRICE_TTS_PER_1K_CHARS', '0.30')),
     STATIC_DIR: get('STATIC_DIR', path.resolve(__dirname, '..')),
   };
 }

@@ -25,11 +25,70 @@ const STATIC = {
   'icon-512.png': 'image/png',
   'ava_avatar.jpg': 'image/jpeg',
 };
+const VOICES = new Set(['browser', 'eleven']);
 const MODELS = new Set(['claude-sonnet-5-5', 'claude-haiku-5-5']);
 
 const sha256 = (s) => crypto.createHash('sha256').update(s).digest('hex');
-const log = (login, p, status) =>
-  console.log(new Date().toISOString() + ' ' + (login || '-') + ' ' + p + ' ' + status);
+const log = (login, p, status, cost) =>
+  console.log(new Date().toISOString() + ' ' + (login || '-') + ' ' + p + ' ' + status + (cost ? ' $' + cost.toFixed(5) : ''));
+
+// ---- стоимость и учёт расходов (USD) ----
+const USAGE_FILE = path.join(CFG.DATA_DIR, 'usage.json');
+const PRICES = {
+  'claude-sonnet-5-5': { in: 2, out: 10, cacheWrite: 2.5, cacheRead: 0.10 },
+  'claude-haiku-5-5': { in: 0.10, out: 0.50, cacheWrite: 0.125, cacheRead: 0.01 },
+};
+try { if (CFG.PRICES_JSON) Object.assign(PRICES, JSON.parse(CFG.PRICES_JSON)); } catch (e) { console.error('PRICES_JSON: неверный JSON, используются цены по умолчанию'); }
+const usageDb = readMap(USAGE_FILE);
+function addUsage(res, login, service, usd, estimated) {
+  if (!(usd > 0)) return;
+  res.cost = (res.cost || 0) + usd;
+  const u = own(usageDb, login) ? usageDb[login] : (usageDb[login] = { total: 0, requests: 0, byMonth: {}, byService: {} });
+  const ym = new Date().toISOString().slice(0, 7);
+  u.total += usd; u.requests += 1;
+  const mo = u.byMonth[ym] || (u.byMonth[ym] = { usd: 0, requests: 0 });
+  mo.usd += usd; mo.requests += 1;
+  const sv = u.byService[service] || (u.byService[service] = { usd: 0, requests: 0 });
+  sv.usd += usd; sv.requests += 1;
+  if (estimated) sv.estimated = (sv.estimated || 0) + 1;
+  try { writeAtomic(USAGE_FILE, JSON.stringify(usageDb, null, 2)); } catch (e) { console.error('usage write failed'); }
+}
+const spentOf = (login) => (own(usageDb, login) ? usageDb[login].total : 0);
+const spentMonth = (login) => (own(usageDb, login) ? ((usageDb[login].byMonth[new Date().toISOString().slice(0, 7)] || {}).usd || 0) : 0);
+function claudeCost(model, usage) {
+  const p = PRICES[model]; if (!p || !usage) return 0;
+  const n = (k) => (Number.isFinite(usage[k]) ? usage[k] : 0);
+  return (n('input_tokens') * p.in + n('output_tokens') * p.out + n('cache_creation_input_tokens') * p.cacheWrite + n('cache_read_input_tokens') * p.cacheRead) / 1e6;
+}
+// Резервирование под лимит: параллельные запросы не могут вместе превысить limitUsd
+const reserved = new Map(); // login -> Set<{est, t}>
+function reserve(res, login, est) {
+  const users = getUsers();
+  const u = own(users, login) ? users[login] : null;
+  if (!u || typeof u.limitUsd !== 'number') return 0; // без лимита — не резервируем
+  const set = reserved.get(login) || new Set();
+  if (set.size >= 2) { send(res, 429, { error: 'busy' }); return 429; }
+  let sum = 0; for (const x of set) sum += x.est;
+  const spent = spentOf(login);
+  if (spent + sum + est > u.limitUsd) { send(res, 402, { error: 'limit', spent, limit: u.limitUsd }); return 402; }
+  const item = { est, t: Date.now(), login };
+  set.add(item); reserved.set(login, set);
+  res.resv = item;
+  return 0;
+}
+function dropResv(item) {
+  const set = reserved.get(item.login);
+  if (set) { set.delete(item); if (!set.size) reserved.delete(item.login); }
+}
+function release(res) { // идемпотентно
+  if (!res.resv) return;
+  dropResv(res.resv);
+  res.resv = null;
+}
+setInterval(() => { // резерв живёт не дольше 3 минут
+  const cut = Date.now() - 3 * 60 * 1000;
+  for (const set of [...reserved.values()]) for (const x of [...set]) if (x.t < cut) dropResv(x);
+}, 30 * 1000).unref();
 
 // ---- сессии ----
 let sessions = Object.create(null); // sha256(token) -> {login, created}; перечитывается при изменении файла (users.js гасит сессии)
@@ -245,9 +304,13 @@ async function proxyClaude(req, res, sess) {
   if (body.system !== undefined) out.system = body.system;
   if (typeof body.temperature === 'number') out.temperature = body.temperature;
   if (!CFG.ANTHROPIC_API_KEY) return send(res, 503, { error: 'not_configured' }), 503;
+  const pr = PRICES[out.model];
+  const est = (JSON.stringify(out).length / 3 * pr.in + out.max_tokens * pr.out) / 1e6;
+  const rc = reserve(res, res.acct, est);
+  if (rc) return rc;
   let r;
   try {
-    r = await fetch('https://api.anthropic.com/v1/messages', {
+    r = await fetch(CFG.ANTHROPIC_BASE + '/v1/messages', {
       method: 'POST',
       headers: {
         'x-api-key': CFG.ANTHROPIC_API_KEY,
@@ -255,10 +318,30 @@ async function proxyClaude(req, res, sess) {
         'content-type': 'application/json',
       },
       body: JSON.stringify(out),
-      signal: AbortSignal.timeout(110000),
+      signal: AbortSignal.any([res.ac.signal, AbortSignal.timeout(110000)]),
     });
-  } catch (e) { return send(res, 502, { error: 'upstream' }), 502; }
-  return providerReply(res, r, await r.text(), 'anthropic');
+  } catch (e) {
+    if (res.ac.signal.aborted) addUsage(res, res.acct, 'claude', est, true); // клиент оборвал: списываем оценку
+    return send(res, 502, { error: 'upstream' }), 502;
+  }
+  const txt = await r.text();
+  if (r.ok) { try { addUsage(res, res.acct, 'claude', claudeCost(out.model, JSON.parse(txt).usage)); } catch (e) {} }
+  return providerReply(res, r, txt, 'anthropic');
+}
+
+// multipart: ровно одно поле model, значение whisper-1
+function multipartModelOk(ct, body) {
+  const bm = /boundary=(?:"([^"]+)"|([^;\s]+))/i.exec(ct);
+  if (!bm) return false;
+  const parts = body.toString('latin1').split('--' + (bm[1] || bm[2]));
+  let count = 0, ok = false;
+  for (const p of parts) {
+    const he = p.indexOf('\r\n\r\n');
+    if (he < 0) continue;
+    const nm = /^\s*content-disposition:[^\r\n]*;\s*name="([^"]*)"/im.exec(p.slice(0, he));
+    if (nm && nm[1] === 'model') { count++; ok = p.slice(he + 4).replace(/\r\n$/, '') === 'whisper-1'; }
+  }
+  return count === 1 && ok;
 }
 
 async function proxyStt(req, res) {
@@ -269,16 +352,31 @@ async function proxyStt(req, res) {
     return bodyFail(res, e);
   }
   if (!CFG.OPENAI_API_KEY) return send(res, 503, { error: 'not_configured' }), 503;
+  if (!multipartModelOk(ct, body)) return send(res, 400, { error: 'bad_model' }), 400;
+  const est = Math.max(1, Math.ceil(body.length / 2000)) * CFG.PRICE_WHISPER_PER_MIN / 60;
+  const rc = reserve(res, res.acct, est);
+  if (rc) return rc;
   let r;
   try {
-    r = await fetch('https://api.openai.com/v1/audio/transcriptions', {
+    r = await fetch(CFG.OPENAI_BASE + '/v1/audio/transcriptions', {
       method: 'POST',
       headers: { 'Content-Type': ct, Authorization: 'Bearer ' + CFG.OPENAI_API_KEY },
       body,
-      signal: AbortSignal.timeout(110000),
+      signal: AbortSignal.any([res.ac.signal, AbortSignal.timeout(110000)]),
     });
-  } catch (e) { return send(res, 502, { error: 'upstream' }), 502; }
-  return providerReply(res, r, await r.text(), 'openai');
+  } catch (e) {
+    if (res.ac.signal.aborted) addUsage(res, res.acct, 'stt', est, true); // клиент оборвал: списываем оценку
+    return send(res, 502, { error: 'upstream' }), 502;
+  }
+  const txt = await r.text();
+  if (r.ok) {
+    let secs = null;
+    try { const j = JSON.parse(txt); if (j.usage && Number.isFinite(j.usage.seconds)) secs = j.usage.seconds; } catch (e) {}
+    const est = secs === null;
+    if (est) secs = body.length / 2000;
+    addUsage(res, res.acct, 'stt', Math.max(1, Math.ceil(secs)) * CFG.PRICE_WHISPER_PER_MIN / 60, est);
+  }
+  return providerReply(res, r, txt, 'openai');
 }
 
 async function proxyTts(req, res, voiceId) {
@@ -294,9 +392,12 @@ async function proxyTts(req, res, voiceId) {
   if (typeof body.model_id === 'string' && /^[A-Za-z0-9_\-]{1,60}$/.test(body.model_id)) out.model_id = body.model_id;
   if (body.voice_settings && typeof body.voice_settings === 'object') out.voice_settings = body.voice_settings;
   if (!CFG.ELEVENLABS_API_KEY) return send(res, 503, { error: 'not_configured' }), 503;
+  const est = out.text.length / 1000 * CFG.PRICE_TTS_PER_1K_CHARS;
+  const rc = reserve(res, res.acct, est);
+  if (rc) return rc;
   let r;
   try {
-    r = await fetch('https://api.elevenlabs.io/v1/text-to-speech/' + voiceId, {
+    r = await fetch(CFG.ELEVEN_BASE + '/v1/text-to-speech/' + voiceId, {
       method: 'POST',
       headers: {
         'xi-api-key': CFG.ELEVENLABS_API_KEY,
@@ -304,9 +405,12 @@ async function proxyTts(req, res, voiceId) {
         Accept: 'audio/mpeg',
       },
       body: JSON.stringify(out),
-      signal: AbortSignal.timeout(110000),
+      signal: AbortSignal.any([res.ac.signal, AbortSignal.timeout(110000)]),
     });
-  } catch (e) { return send(res, 502, { error: 'upstream' }), 502; }
+  } catch (e) {
+    if (res.ac.signal.aborted) addUsage(res, res.acct, 'tts', est, true); // клиент оборвал: списываем оценку
+    return send(res, 502, { error: 'upstream' }), 502;
+  }
   if (!r.ok) return providerReply(res, r, await r.text().catch(() => ''), 'elevenlabs');
   res.writeHead(r.status, {
     'Content-Type': r.headers.get('content-type') || 'audio/mpeg',
@@ -314,9 +418,14 @@ async function proxyTts(req, res, voiceId) {
   });
   if (!r.body) { res.end(); return r.status; }
   try {
-    for await (const chunk of r.body) { if (!res.write(chunk)) await new Promise((ok) => res.once('drain', ok)); }
+    for await (const chunk of r.body) {
+      if (res.destroyed) break;
+      if (!res.write(chunk)) await new Promise((ok) => { res.once('drain', ok); res.once('close', ok); });
+    }
   } catch (e) { /* обрыв */ }
+  if (res.destroyed) res.ac.abort();
   res.end();
+  addUsage(res, res.acct, 'tts', est, res.destroyed || res.ac.signal.aborted);
   return r.status;
 }
 
@@ -342,12 +451,14 @@ function findInvite(token) {
   if (!inv || inv.usedBy || inv.expires <= Date.now()) return null;
   return { invites, id, inv };
 }
-function newInvite(createdBy, days, note, resetFor) {
+function newInvite(createdBy, days, note, resetFor, limitUsd, defaultVoice) {
   const token = crypto.randomBytes(32).toString('hex');
   const invites = getInvites();
   const now = Date.now();
   const rec = { created: now, expires: now + days * 86400000, createdBy, note: note || '' };
   if (resetFor) rec.resetFor = resetFor;
+  if (typeof limitUsd === 'number') rec.limitUsd = limitUsd;
+  if (VOICES.has(defaultVoice)) rec.defaultVoice = defaultVoice;
   invites[sha256(token)] = rec;
   saveInvites(invites);
   return token;
@@ -387,6 +498,8 @@ async function handleRegister(req, res, ctx) {
     if (!validLogin(login)) { failIp(ip); return send(res, 400, { error: 'bad_login' }), 400; }
     if (own(users, login)) { failIp(ip); return send(res, 409, { error: 'taken' }), 409; }
     users[login] = Object.assign(hashPassword(password), { created: new Date().toISOString(), disabled: false });
+    if (typeof f.inv.limitUsd === 'number') users[login].limitUsd = f.inv.limitUsd;
+    if (VOICES.has(f.inv.defaultVoice)) users[login].defaultVoice = f.inv.defaultVoice;
   }
   saveUsers(users);
   f.inv.usedBy = login; f.inv.usedAt = Date.now();
@@ -418,7 +531,7 @@ function invitePublic(id, i) {
   const now = Date.now();
   return {
     id: id.slice(0, 16), note: i.note || '', created: i.created, expires: i.expires,
-    createdBy: i.createdBy, resetFor: i.resetFor || null, usedBy: i.usedBy || null, usedAt: i.usedAt || null,
+    limitUsd: typeof i.limitUsd === 'number' ? i.limitUsd : null, defaultVoice: i.defaultVoice || null, createdBy: i.createdBy, resetFor: i.resetFor || null, usedBy: i.usedBy || null, usedAt: i.usedAt || null,
     status: i.usedBy ? 'used' : (i.expires <= now ? 'expired' : 'active'),
   };
 }
@@ -438,8 +551,19 @@ async function handleAdmin(req, res, sess, pathname) {
       if (typeof b.note !== 'string' || b.note.length > 60) return send(res, 400, { error: 'bad_note' }), 400;
       note = b.note.trim();
     }
-    const token = newInvite(sess.login, days, note, null);
-    send(res, 200, { url: inviteUrl(req, token), days });
+    let limitUsd = 1;
+    if (b.limitUsd !== undefined) {
+      if (b.limitUsd === null) limitUsd = null;
+      else if (typeof b.limitUsd === 'number' && b.limitUsd >= 0 && b.limitUsd <= 10000) limitUsd = b.limitUsd;
+      else return send(res, 400, { error: 'bad_limit' }), 400;
+    }
+    let defaultVoice = 'browser';
+    if (b.defaultVoice !== undefined) {
+      if (!VOICES.has(b.defaultVoice)) return send(res, 400, { error: 'bad_voice' }), 400;
+      defaultVoice = b.defaultVoice;
+    }
+    const token = newInvite(sess.login, days, note, null, limitUsd, defaultVoice);
+    send(res, 200, { url: inviteUrl(req, token), days, limitUsd, defaultVoice });
     return 200;
   }
   if (pathname === '/api/admin/invites' && m === 'GET') {
@@ -463,8 +587,32 @@ async function handleAdmin(req, res, sess, pathname) {
     const list = Object.keys(users).map((l) => ({
       login: l, admin: users[l].admin === true, disabled: !!users[l].disabled,
       created: users[l].created || null, lastSeen: users[l].lastSeen || null,
+      spentUsd: spentOf(l), spentMonthUsd: spentMonth(l), defaultVoice: VOICES.has(users[l].defaultVoice) ? users[l].defaultVoice : null, limitUsd: typeof users[l].limitUsd === 'number' ? users[l].limitUsd : null,
     }));
     send(res, 200, { users: list });
+    return 200;
+  }
+  mm = pathname.match(/^\/api\/admin\/users\/([^/]+)\/(limit|voice)$/);
+  if (mm && m === 'POST') {
+    let login;
+    try { login = decodeURIComponent(mm[1]); } catch (e) { return send(res, 400, { error: 'bad_request' }), 400; }
+    const b = await jsonBody(req, res, 1024);
+    if (!b) return 400;
+    const users = getUsers();
+    if (!own(users, login)) return send(res, 404, { error: 'not_found' }), 404;
+    if (mm[2] === 'voice') {
+      if (b.defaultVoice === null) delete users[login].defaultVoice;
+      else if (VOICES.has(b.defaultVoice)) users[login].defaultVoice = b.defaultVoice;
+      else return send(res, 400, { error: 'bad_voice' }), 400;
+      saveUsers(users);
+      send(res, 200, { ok: true, defaultVoice: b.defaultVoice });
+      return 200;
+    }
+    if (b.limitUsd === null) delete users[login].limitUsd;
+    else if (typeof b.limitUsd === 'number' && b.limitUsd >= 0 && b.limitUsd <= 10000) users[login].limitUsd = b.limitUsd;
+    else return send(res, 400, { error: 'bad_limit' }), 400;
+    saveUsers(users);
+    send(res, 200, { ok: true, limitUsd: b.limitUsd });
     return 200;
   }
   mm = pathname.match(/^\/api\/admin\/users\/([^/]+)\/(disable|enable|reset)$/);
@@ -516,13 +664,14 @@ function serveStatic(req, res, pathname) {
   return 200;
 }
 
+const JSON_ROUTES_RE = /^\/api\/admin\/users\/[^/]+\/(limit|voice)$/;
 const JSON_ROUTES = new Set(['/api/login', '/api/register', '/api/register/check', '/api/password', '/api/claude', '/api/admin/invites']);
 // CSRF: Origin (если есть) должен совпадать; JSON-ручки требуют application/json
 function guardWrite(req, res, pathname) {
   if (req.method === 'GET' || req.method === 'HEAD') return 0;
   const origin = req.headers.origin;
   if (origin !== undefined && origin !== CFG.ALLOWED_ORIGIN) { send(res, 403, { error: 'origin' }); return 403; }
-  if (req.method === 'POST' && (JSON_ROUTES.has(pathname) || pathname.startsWith('/api/tts/'))) {
+  if (req.method === 'POST' && (JSON_ROUTES.has(pathname) || JSON_ROUTES_RE.test(pathname) || pathname.startsWith('/api/tts/'))) {
     if (!/^application\/json\s*(;|$)/i.test(req.headers['content-type'] || '')) { send(res, 415, { error: 'content_type' }); return 415; }
   }
   return 0;
@@ -533,6 +682,8 @@ const server = http.createServer(async (req, res) => {
   let status = 500;
   try {
     pathname = new URL(req.url, 'http://x').pathname;
+    res.ac = new AbortController();
+    res.on('close', () => { if (!res.writableFinished) res.ac.abort(); release(res); });
     if (!pathname.startsWith('/api/')) {
       status = serveStatic(req, res, pathname);
       return;
@@ -552,7 +703,7 @@ const server = http.createServer(async (req, res) => {
     const sess = currentSession(req);
     if (!sess) { status = 401; send(res, 401, { error: 'auth' }); return; }
     login = sess.login;
-    if (pathname === '/api/me' && req.method === 'GET') { status = 200; send(res, 200, { login, admin: sess.admin }); return; }
+    if (pathname === '/api/me' && req.method === 'GET') { status = 200; { const uu = getUsers()[login]; send(res, 200, { login, admin: sess.admin, spentUsd: spentOf(login), limitUsd: typeof uu.limitUsd === 'number' ? uu.limitUsd : null, defaultVoice: VOICES.has(uu.defaultVoice) ? uu.defaultVoice : null }); } return; }
     if (pathname === '/api/password' && req.method === 'POST') { status = await handlePassword(req, res, sess); return; }
     if (pathname.startsWith('/api/admin/')) { status = await handleAdmin(req, res, sess, pathname); return; }
     if (pathname === '/api/logout' && req.method === 'POST') {
@@ -564,6 +715,7 @@ const server = http.createServer(async (req, res) => {
     const isProxy = pathname === '/api/claude' || pathname === '/api/stt' || pathname.startsWith('/api/tts/');
     if (!isProxy || req.method !== 'POST') { status = 404; send(res, 404, { error: 'not_found' }); return; }
     if (!rateOk(login)) { status = 429; send(res, 429, { error: 'rate' }); return; }
+    res.acct = login;
     if (pathname === '/api/claude') status = await proxyClaude(req, res, sess);
     else if (pathname === '/api/stt') status = await proxyStt(req, res);
     else status = await proxyTts(req, res, pathname.slice('/api/tts/'.length));
@@ -571,7 +723,8 @@ const server = http.createServer(async (req, res) => {
     status = 500;
     if (!res.headersSent) send(res, 500, { error: 'server' }); else res.end();
   } finally {
-    log(login, pathname, status);
+    release(res);
+    log(login, pathname, status, res.cost);
   }
 });
 

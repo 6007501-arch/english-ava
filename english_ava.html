@@ -93,8 +93,9 @@ input:disabled{opacity:.5}
 <h1>AI Lang</h1>
 <div class="sub">English practice · pre-intermediate · lessons and free talk</div>
 <div id="settings">
-<label for="elevenVoice">Голос ElevenLabs</label>
+<label for="elevenVoice">Голос</label>
 <select id="elevenVoice">
+<option value="browser">Бесплатный голос (браузера)</option>
 <option value="EXAVITQu4vr4xnSDxMaL">Sarah</option>
 <option value="FGY2WhTYpPnrIDTdsKH5">Laura</option>
 <option value="cgSgspJ2msm6clMCkdW9">Jessica</option>
@@ -103,6 +104,8 @@ input:disabled{opacity:.5}
 <option value="Xb7hH8MSUJpSbSDYk0k2">Alice</option>
 <option value="pFZP5JQG7iQjIQuC4Bku">Lily</option>
 </select>
+<div id="browserVoiceBox" style="display:none"><label for="browserVoice">Голос браузера</label><select id="browserVoice"></select>
+<div id="browserVoiceHint" class="privacy" style="display:none">На этом устройстве нет английского голоса: Windows — Параметры → Время и язык → Речь → Добавить голоса → English (US).</div></div>
 <label for="elevenSpeed">Скорость речи</label>
 <select id="elevenSpeed">
 <option value="0.7">0.7x</option>
@@ -111,7 +114,8 @@ input:disabled{opacity:.5}
 <option value="1.2">1.2x</option>
 </select>
 <div class="h2" style="margin-top:14px">Аккаунт</div>
-<div id="accName" style="font-size:15px;margin-bottom:8px"></div>
+<div id="accName" style="font-size:15px;margin-bottom:4px"></div>
+<div id="accSpent" style="font-size:13px;color:#94a3b8;margin-bottom:8px"></div>
 <div class="settings-actions"><button type="button" id="pwToggle">Сменить пароль</button><button type="button" id="logoutBtn">Выйти</button></div>
 <div id="pwForm" style="display:none">
 <label for="pwOld">Старый пароль</label><input id="pwOld" type="password" autocomplete="current-password">
@@ -265,7 +269,13 @@ fetch('/api/me',{credentials:'same-origin'}).then(function(r){
   if(!me)return;
   document.getElementById('accName').textContent='Вы вошли как: '+me.login;
   if(me.admin)document.getElementById('adminRow').style.display='flex';
+  if(typeof me.limitUsd==='number')document.getElementById('accSpent').textContent='Потрачено $'+(me.spentUsd||0).toFixed(2)+' из $'+me.limitUsd.toFixed(2);
+  serverDefaultVoice=me.defaultVoice||null;
 }).catch(function(){});
+var LIMIT_MSG='Лимит пробного доступа исчерпан. Напишите Антону, чтобы продлить.';
+var VOICE_CHOSEN_LS='englishAva.voiceChosen';
+var serverDefaultVoice=null;
+var BUSY_MSG='Подождите пару секунд и повторите';
 var RATE_MSG='Слишком много запросов, подождите минуту';
 var DOWN_MSG='Сервис временно недоступен';
 var ELEVEN_VOICE_LS='englishAva.elevenVoice';
@@ -322,12 +332,58 @@ try{
     window.speechSynthesis.addEventListener('voiceschanged',function(){
       dbg('voiceschanged fired');
       cacheVoices();
+      refreshBrowserVoiceSelect();
     });
   }
 }catch(e){
   dbg('voices init error: '+(e&&e.message?e.message:e));
 }
+var BROWSER_VOICE_LS='englishAva.browserVoice';
+function englishVoices(){
+  var all=cachedVoices.length?cachedVoices:[];
+  if(!all.length){try{all=window.speechSynthesis.getVoices()||[];}catch(e){all=[];}}
+  return all.filter(function(v){return /^en([-_]|$)/i.test(v.lang||'');});
+}
+function voiceScore(v){
+  var n=v.name||'';
+  if(/Microsoft (Aria|Jenny).*Online.*Natural/i.test(n))return 110;
+  if(/Natural/i.test(n))return 80;
+  if(/Siri/i.test(n))return 100;
+  if(/^Samantha/i.test(n))return 95;
+  if(/Google US English/i.test(n))return 90;
+  if(/^en[-_]US$/i.test(v.lang||''))return 10;
+  return 5;
+}
+function bestEnglishVoice(list){
+  var best=null,bs=-1;
+  list.forEach(function(v){var sc=voiceScore(v);if(sc>bs){bs=sc;best=v;}});
+  return best;
+}
+function refreshBrowserVoiceSelect(){
+  var sel=document.getElementById('browserVoice');
+  if(!sel)return;
+  var list=englishVoices();
+  var saved=localStorage.getItem(BROWSER_VOICE_LS)||'';
+  var best=bestEnglishVoice(list);
+  sel.innerHTML='';
+  list.forEach(function(v){
+    var o=document.createElement('option');
+    o.value=v.voiceURI||v.name;
+    o.textContent=v.name+' ('+v.lang+')';
+    sel.appendChild(o);
+  });
+  var cur=saved;
+  if(!list.some(function(v){return (v.voiceURI||v.name)===cur;}))cur=best?(best.voiceURI||best.name):'';
+  if(cur)sel.value=cur;
+  document.getElementById('browserVoiceHint').style.display=list.length?'none':'block';
+}
 function preferredVoice(){
+  var ev=englishVoices();
+  var savedUri=localStorage.getItem(BROWSER_VOICE_LS)||'';
+  var k;
+  for(k=0;k<ev.length;k++){if((ev[k].voiceURI||ev[k].name)===savedUri)return ev[k];}
+  var b=bestEnglishVoice(ev);
+  if(b)return b;
   var voices=cachedVoices.length?cachedVoices:[];
   if(!voices.length){
     try{voices=window.speechSynthesis.getVoices()||[];}catch(e){voices=[];}
@@ -378,7 +434,12 @@ var elevenAudio=null;
 var elevenCache={};
 var elevenListenersBound=false;
 var SILENT_MP3='data:audio/mpeg;base64,SUQzBAAAAAAAIlRTU0UAAAAOAAADTGF2ZjYxLjcuMTAzAAAAAAAAAAAAAAD/+0DAAAAAAAAAAAAAAAAAAAAAAABJbmZvAAAADwAAAAMAAAHuAJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlMrKysrKysrKysrKysrKysrKysrKysrKysrKysrKysrKyv///////////////////////////////////////////wAAAABMYXZjNjEuMTkAAAAAAAAAAAAAAAAkAqMAAAAAAAAB7idaP3AAAAAAAP/7EMQAA8AAAaQAAAAgAAA0gAAABExBTUUzLjEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//sQxCmDwAABpAAAACAAADSAAAAEVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVX/+xDEUwPAAAGkAAAAIAAANIAAAARVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVQ==';
-function getElevenVoice(){return (localStorage.getItem(ELEVEN_VOICE_LS)||DEFAULT_ELEVEN_VOICE).trim()||DEFAULT_ELEVEN_VOICE;}
+function getElevenVoice(){var v=(localStorage.getItem(ELEVEN_VOICE_LS)||'').trim();return (!v||v==='browser')?DEFAULT_ELEVEN_VOICE:v;}
+function useBrowserVoice(){
+  // бесплатный голос по умолчанию для всех; ElevenLabs — только по ручному выбору или defaultVoice='eleven'
+  if(localStorage.getItem(VOICE_CHOSEN_LS)==='1')return localStorage.getItem(ELEVEN_VOICE_LS)==='browser';
+  return serverDefaultVoice!=='eleven';
+}
 function getElevenSpeed(){
   var n=parseFloat((localStorage.getItem(ELEVEN_SPEED_LS)||'').trim());
   if(!isFinite(n))n=DEFAULT_ELEVEN_SPEED;
@@ -470,7 +531,7 @@ function speakElevenLabs(t){
     dbg('ElevenLabs HTTP '+res.status+' '+(res.headers.get('content-type')||''));
     if(!res.ok){
       return res.text().then(function(txt){
-        if(gen===speechEpoch)speakBrowser(t,res.status===429?RATE_MSG:(res.status===502?DOWN_MSG:elevenErrorMessage(res.status,txt)));
+        if(gen===speechEpoch)speakBrowser(t,res.status===402?'limit':res.status===429?(/busy/.test(txt)?BUSY_MSG:RATE_MSG):(res.status===502?DOWN_MSG:elevenErrorMessage(res.status,txt)));
       });
     }
     return res.blob().then(function(blob){
@@ -489,6 +550,7 @@ function speakElevenLabs(t){
   });
 }
 function speak(t){
+  if(useBrowserVoice()){speakBrowser(t);return;}
   if(elevenCache[elevenCacheKey(t)]){
     dbg('ElevenLabs cache hit voice='+getElevenVoice()+' speed='+getElevenSpeed());
     playElevenUrl(elevenCache[elevenCacheKey(t)]);
@@ -519,8 +581,13 @@ function syncSpeedSelect(){
   }
   if(!found)elevenSpeedSel.value='0.85';
 }
+function toggleBrowserBox(){
+  var on=useBrowserVoice();
+  document.getElementById('browserVoiceBox').style.display=on?'block':'none';
+  if(on)refreshBrowserVoiceSelect();
+}
 function syncVoiceSelect(){
-  var id=getElevenVoice();
+  var id=useBrowserVoice()?'browser':getElevenVoice();
   var found=false,n;
   for(n=0;n<elevenVoiceSel.options.length;n++){
     if(elevenVoiceSel.options[n].value===id){found=true;break;}
@@ -531,6 +598,7 @@ function syncVoiceSelect(){
     elevenVoiceSel.appendChild(opt);
   }
   elevenVoiceSel.value=id;
+  toggleBrowserBox();
 }
 function openSettings(open){
   if(open===undefined)open=!settingsEl.classList.contains('open');
@@ -560,8 +628,13 @@ document.getElementById('pwSave').addEventListener('click',function(){
 document.getElementById('logoutBtn').addEventListener('click',function(){
   fetch('/api/logout',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:'{}'}).catch(function(){}).then(toLogin);
 });
+document.getElementById('browserVoice').addEventListener('change',function(){
+  localStorage.setItem(BROWSER_VOICE_LS,this.value);
+});
 elevenVoiceSel.addEventListener('change',function(){
   localStorage.setItem(ELEVEN_VOICE_LS,elevenVoiceSel.value||DEFAULT_ELEVEN_VOICE);
+  localStorage.setItem(VOICE_CHOSEN_LS,'1');
+  toggleBrowserBox();
   elevenCache={};
 });
 elevenSpeedSel.addEventListener('change',function(){
@@ -725,9 +798,15 @@ function transcribeBlob(blob,mime){
     body:form
   }).then(function(res){
     if(res.status===401)return null;
-    if(res.status===429){
-      setStatus(RATE_MSG,'err');
+    if(res.status===402){
+      setStatus(LIMIT_MSG,'err');
       return null;
+    }
+    if(res.status===429){
+      return res.json().catch(function(){return {};}).then(function(j){
+        setStatus(j&&j.error==='busy'?BUSY_MSG:RATE_MSG,'err');
+        return null;
+      });
     }
     if(res.status===502){
       setStatus(DOWN_MSG,'err');
@@ -836,8 +915,11 @@ function callClaude(system,messages,maxTokens){
       if(res.status===401){
         throw claudeError('401','Нужно войти заново.');
       }
+      if(res.status===402){
+        throw claudeError('limit',LIMIT_MSG);
+      }
       if(res.status===429){
-        throw claudeError('rate',RATE_MSG);
+        throw claudeError('rate',(j&&j.error==='busy')?BUSY_MSG:RATE_MSG);
       }
       if(res.status===502){
         throw claudeError('down',DOWN_MSG);
@@ -1410,7 +1492,8 @@ function dictLookup(word){
       messages:[{role:'user', content: 'Explain this English word or phrase for a Russian Pre-Intermediate student. Reply in this format:\nПеревод: ...\nОбъяснение: ...\nПримеры:\n1. ...\n2. ...\n3. ...\nWord: '+word}]
     })
   }).then(r=>{
-    if(r.status===429) throw new Error('rate');
+    if(r.status===402) throw new Error('limit');
+    if(r.status===429) return r.json().catch(function(){return {};}).then(function(j){throw new Error(j&&j.error==='busy'?'busy':'rate');});
     if(r.status===502) throw new Error('down');
     return r.json();
   }).then(d=>{
@@ -1418,7 +1501,7 @@ function dictLookup(word){
     dictResult.innerHTML = '<div style="white-space:pre-wrap;line-height:1.5">'+text.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')+'</div>';
     // Auto-save to words
     try{ saveWord(word, text.split('\n')[0].replace('Перевод:','').trim()); }catch(e){}
-  }).catch(e=>{ dictResult.innerHTML = '<div class="err">'+(e&&e.message==='rate'?RATE_MSG:(e&&e.message==='down'?DOWN_MSG:'Ошибка запроса'))+'</div>'; });
+  }).catch(e=>{ dictResult.innerHTML = '<div class="err">'+(e&&e.message==='busy'?BUSY_MSG:e&&e.message==='limit'?LIMIT_MSG:e&&e.message==='rate'?RATE_MSG:(e&&e.message==='down'?DOWN_MSG:'Ошибка запроса'))+'</div>'; });
 }
 document.getElementById('menuDict').addEventListener('click', openDict);
 document.getElementById('dictBack').addEventListener('click', function(){ showScreen('scrMenu'); });

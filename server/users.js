@@ -23,14 +23,24 @@ function dropSessions(login) {
 }
 function die(m) { console.error(m); process.exit(1); }
 
-const [cmd, rawLogin] = process.argv.slice(2);
+const [cmd, rawLogin, limitArg] = process.argv.slice(2);
 const login = (rawLogin || '').trim().toLowerCase();
 const users = load();
-if (cmd === 'list') {
+if (cmd === 'usage') {
+  const usage = readMap(path.join(CFG.DATA_DIR, 'usage.json'));
+  const ym = new Date().toISOString().slice(0, 7);
+  const f = (x) => '$' + (x || 0).toFixed(4);
+  console.log('логин'.padEnd(20) + 'всего'.padEnd(12) + 'этот месяц'.padEnd(12) + 'запросов'.padEnd(10) + 'лимит');
+  for (const n of Object.keys(users)) {
+    const u = own(usage, n) ? usage[n] : { total: 0, requests: 0, byMonth: {} };
+    const lim = typeof users[n].limitUsd === 'number' ? '$' + users[n].limitUsd.toFixed(2) : 'нет';
+    console.log(n.padEnd(20) + f(u.total).padEnd(12) + f((u.byMonth[ym] || {}).usd).padEnd(12) + String(u.requests).padEnd(10) + lim);
+  }
+} else if (cmd === 'list') {
   const names = Object.keys(users);
   if (!names.length) console.log('(пользователей нет)');
   for (const n of names) console.log(n + (users[n].disabled ? '  [отключён]' : '') + (users[n].admin ? '  [админ]' : '') + '  создан ' + users[n].created);
-} else if (['add', 'passwd', 'disable', 'enable', 'delete', 'admin', 'unadmin'].includes(cmd)) {
+} else if (['add', 'passwd', 'disable', 'enable', 'delete', 'admin', 'unadmin', 'limit'].includes(cmd)) {
   if (!validLogin(login)) die('Укажите логин (a-z, 0-9, . _ -, 2-40 символов)');
   if (cmd === 'add') {
     if (own(users, login)) die('Ошибка: логин «' + login + '» уже есть');
@@ -40,13 +50,25 @@ if (cmd === 'list') {
     console.log('Пользователь: ' + login + '\nПароль (показан один раз): ' + pw);
   } else {
     if (!own(users, login)) die('Ошибка: логина «' + login + '» нет');
-    if (cmd === 'admin' || cmd === 'unadmin') {
+    if (cmd === 'limit') {
+      if (limitArg === 'none') delete users[login].limitUsd;
+      else {
+        const v = Number(limitArg);
+        if (limitArg === undefined || !Number.isFinite(v) || v < 0) die('Использование: limit <login> <usd|none>');
+        users[login].limitUsd = v;
+      }
+      save(users);
+      console.log(login + ': лимит ' + (limitArg === 'none' ? 'снят' : '$' + Number(limitArg).toFixed(2)));
+    } else if (cmd === 'admin' || cmd === 'unadmin') {
       if (cmd === 'admin') users[login].admin = true; else delete users[login].admin;
       save(users);
       console.log(login + (cmd === 'admin' ? ' теперь админ' : ' больше не админ'));
     } else if (cmd === 'delete') {
       delete users[login];
       save(users); dropSessions(login);
+      const uf = path.join(CFG.DATA_DIR, 'usage.json');
+      const usg = readMap(uf);
+      if (own(usg, login)) { delete usg[login]; writeAtomic(uf, JSON.stringify(usg, null, 2)); }
       console.log(login + ' удалён');
     } else if (cmd === 'passwd') {
       const pw = genPassword();
@@ -61,5 +83,5 @@ if (cmd === 'list') {
     }
   }
 } else {
-  die('Использование: node server/users.js add|passwd|disable|enable|delete|admin|unadmin <login> | list');
+  die('Использование: node server/users.js add|passwd|disable|enable|delete|admin|unadmin <login> | limit <login> <usd|none> | usage | list');
 }
