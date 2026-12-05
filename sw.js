@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ai-lang-v16';
+const CACHE_NAME = 'ai-lang-v17';
 const SHELL = [
   './english_ava.html',
   './index.html',
@@ -42,7 +42,7 @@ self.addEventListener('fetch', function (event) {
     return;
   }
   // API и страницу входа не кэшируем и не перехватываем
-  if (url.pathname.indexOf('/api/') === 0 || /\/login\.html$/.test(url.pathname)) {
+  if (url.pathname.indexOf('/api/') === 0 || /\/(login|register|admin)\.html$/.test(url.pathname)) {
     return;
   }
   // HTML-навигация: сначала сеть, при ошибке сети — кэш

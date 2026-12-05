@@ -10,7 +10,7 @@ SSH="ssh -i $KEY -o StrictHostKeyChecking=accept-new"
 echo "== Копирую файлы на $HOST:$DEST"
 rsync -az --delete -e "$SSH" \
   --include='/server/***' --include='/deploy/***' \
-  --include='/english_ava.html' --include='/index.html' --include='/login.html' \
+  --include='/english_ava.html' --include='/index.html' --include='/login.html' --include='/register.html' --include='/admin.html' \
   --include='/manifest.json' --include='/sw.js' --include='/icon-192.png' \
   --include='/icon-512.png' --include='/ava_avatar.jpg' \
   --exclude='*' ./ "$HOST:$DEST/"

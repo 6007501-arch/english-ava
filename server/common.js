@@ -23,6 +23,7 @@ function loadEnv() {
     ELEVENLABS_API_KEY: get('ELEVENLABS_API_KEY', ''),
     PORT: parseInt(get('PORT', '3240'), 10),
     DATA_DIR: get('DATA_DIR', '/opt/ailang/data'),
+    ALLOWED_ORIGIN: get('ALLOWED_ORIGIN', 'https://ailang.beautiful-rest.com'),
     STATIC_DIR: get('STATIC_DIR', path.resolve(__dirname, '..')),
   };
 }
@@ -51,4 +52,13 @@ function verifyPassword(password, user) {
   return h.length === want.length && crypto.timingSafeEqual(h, want);
 }
 
-module.exports = { loadEnv, writeAtomic, readJson, hashPassword, verifyPassword };
+// JSON-объект без прототипа: логины вроде __proto__/constructor не задевают Object.prototype
+function readMap(file) {
+  const parsed = readJson(file, {});
+  return Object.assign(Object.create(null), parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {});
+}
+const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+const RESERVED = new Set(['__proto__', 'constructor', 'prototype']);
+const validLogin = (l) => /^[a-z0-9._-]{2,40}$/.test(l) && !RESERVED.has(l);
+
+module.exports = { readMap, own, validLogin, loadEnv, writeAtomic, readJson, hashPassword, verifyPassword };

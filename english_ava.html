@@ -44,7 +44,7 @@ input:disabled{opacity:.5}
 #settings select{width:100%;margin-bottom:4px;padding:12px;border-radius:10px;border:1px solid #334155;background:#0f172a;color:#e2e8f0;font-size:16px;box-sizing:border-box}
 .settings-actions{display:flex;gap:8px;margin:10px 0 8px}
 .settings-actions button{flex:1;padding:10px;border-radius:10px;border:none;font-size:14px;font-weight:600;cursor:pointer}
-#logoutBtn{background:#334155;color:#e2e8f0}
+#logoutBtn,#pwToggle{background:#334155;color:#e2e8f0}
 .privacy{font-size:12px;color:#fde68a;line-height:1.45;margin:0 0 6px}
 #settingsMsg{font-size:12px;margin:0 0 8px;min-height:0;color:#bbf7d0}
 #status{display:none;margin:0 0 10px;font-size:13px;line-height:1.45}
@@ -110,7 +110,17 @@ input:disabled{opacity:.5}
 <option value="1">1x</option>
 <option value="1.2">1.2x</option>
 </select>
-<div class="settings-actions"><button type="button" id="logoutBtn">Выйти</button></div>
+<div class="h2" style="margin-top:14px">Аккаунт</div>
+<div id="accName" style="font-size:15px;margin-bottom:8px"></div>
+<div class="settings-actions"><button type="button" id="pwToggle">Сменить пароль</button><button type="button" id="logoutBtn">Выйти</button></div>
+<div id="pwForm" style="display:none">
+<label for="pwOld">Старый пароль</label><input id="pwOld" type="password" autocomplete="current-password">
+<label for="pwNew">Новый пароль (минимум 8 символов)</label><input id="pwNew" type="password" autocomplete="new-password">
+<label for="pwNew2">Повторите новый пароль</label><input id="pwNew2" type="password" autocomplete="new-password">
+<div class="settings-actions"><button type="button" id="pwSave" style="background:#38bdf8;color:#0f172a">Сохранить пароль</button></div>
+</div>
+<div id="pwMsg" style="font-size:13px;min-height:0;margin-bottom:6px"></div>
+<div class="settings-actions" id="adminRow" style="display:none"><a href="admin.html" style="flex:1;text-align:center;padding:12px;border-radius:10px;background:#38bdf8;color:#0f172a;font-weight:600;text-decoration:none;font-size:15px">Пользователи</a></div>
 <div id="settingsMsg"></div>
 <p class="privacy">Голос и текст ответов передаются сервисам OpenAI (распознавание), ElevenLabs (озвучка) и Anthropic (Claude) через сервер AI Lang.</p>
 </div>
@@ -248,7 +258,14 @@ function apiFetch(url,opts){
     return res;
   });
 }
-fetch('/api/me',{credentials:'same-origin'}).then(function(r){if(r.status===401)toLogin();}).catch(function(){});
+fetch('/api/me',{credentials:'same-origin'}).then(function(r){
+  if(r.status===401){toLogin();return null;}
+  return r.json();
+}).then(function(me){
+  if(!me)return;
+  document.getElementById('accName').textContent='Вы вошли как: '+me.login;
+  if(me.admin)document.getElementById('adminRow').style.display='flex';
+}).catch(function(){});
 var RATE_MSG='Слишком много запросов, подождите минуту';
 var DOWN_MSG='Сервис временно недоступен';
 var ELEVEN_VOICE_LS='englishAva.elevenVoice';
@@ -525,8 +542,23 @@ function openSettings(open){
   }
 }
 settingsBtn.addEventListener('click',function(){openSettings();});
+document.getElementById('pwToggle').addEventListener('click',function(){
+  var f=document.getElementById('pwForm');f.style.display=f.style.display==='none'?'block':'none';
+});
+document.getElementById('pwSave').addEventListener('click',function(){
+  var m=document.getElementById('pwMsg'),o=document.getElementById('pwOld').value,n=document.getElementById('pwNew').value;
+  function say(t,ok){m.style.color=ok?'#bbf7d0':'#fde68a';m.textContent=t;}
+  if(n.length<8){say('Новый пароль — не короче 8 символов');return;}
+  if(n!==document.getElementById('pwNew2').value){say('Пароли не совпадают');return;}
+  apiFetch('/api/password',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({old:o,new:n})}).then(function(r){
+    if(r.ok){say('Пароль изменён. Другие устройства придётся войти заново.',true);document.getElementById('pwForm').style.display='none';['pwOld','pwNew','pwNew2'].forEach(function(i){document.getElementById(i).value='';});}
+    else if(r.status===403)say('Старый пароль неверный');
+    else if(r.status===429)say('Слишком много попыток, подождите 15 минут');
+    else say('Не получилось, попробуйте ещё раз');
+  }).catch(function(){say('Нет связи с сервером');});
+});
 document.getElementById('logoutBtn').addEventListener('click',function(){
-  fetch('/api/logout',{method:'POST',credentials:'same-origin'}).catch(function(){}).then(toLogin);
+  fetch('/api/logout',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:'{}'}).catch(function(){}).then(toLogin);
 });
 elevenVoiceSel.addEventListener('change',function(){
   localStorage.setItem(ELEVEN_VOICE_LS,elevenVoiceSel.value||DEFAULT_ELEVEN_VOICE);

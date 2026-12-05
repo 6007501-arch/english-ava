@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#0f172a">
+<meta name="robots" content="noindex">
+<title>AI Lang — регистрация</title>
+<style>
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#0f172a;color:#e2e8f0;display:flex;flex-direction:column;align-items:center;min-height:100vh;padding:12px;box-sizing:border-box}
+.card{width:100%;max-width:420px;background:#1e293b;border-radius:16px;padding:20px;box-shadow:0 8px 32px rgba(0,0,0,.4);box-sizing:border-box;margin-top:8vh}
+h1{font-size:22px;margin:0 0 16px;text-align:center}
+label{display:block;font-size:13px;color:#94a3b8;margin:10px 0 6px}
+input{width:100%;box-sizing:border-box;padding:12px;border-radius:10px;border:1px solid #334155;background:#0f172a;color:#e2e8f0;font-size:16px}
+input:focus{outline:none;border-color:#38bdf8}
+button{width:100%;margin-top:16px;padding:14px;border-radius:10px;border:none;background:#38bdf8;color:#0f172a;font-size:18px;font-weight:600;cursor:pointer}
+button:disabled{opacity:.5}
+#err{display:none;margin-top:12px;font-size:14px;color:#fde68a;background:#713f12;padding:8px;border-radius:10px}
+</style>
+</head>
+<body>
+<form class="card" id="f" style="display:none">
+<h1>AI Lang</h1>
+<div id="resetNote" style="display:none;text-align:center;font-size:16px;margin-bottom:6px"></div>
+<div id="loginRow">
+<label for="login">Имя для входа (латиница)</label>
+<input id="login" name="username" type="text" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" pattern="[A-Za-z0-9._\-]{2,40}">
+</div>
+<label for="password">Пароль (минимум 8 символов)</label>
+<input id="password" name="new-password" type="password" autocomplete="new-password" minlength="8" required>
+<label for="password2">Повторите пароль</label>
+<input id="password2" type="password" autocomplete="new-password" minlength="8" required>
+<div id="err" role="alert"></div>
+<button type="submit" id="go">Продолжить</button>
+</form>
+<div class="card" id="bad" style="display:none"><h1>AI Lang</h1><div id="badMsg" style="text-align:center;font-size:16px;line-height:1.5">Ссылка недействительна или устарела — попросите новую</div></div>
+<script>
+var f=document.getElementById('f'),err=document.getElementById('err'),go=document.getElementById('go');
+var m=location.hash.match(/^#t=([0-9a-f]{64})$/),token=m?m[1]:'',isReset=false;
+function showErr(t){err.textContent=t;err.style.display='block';}
+function bad(){f.style.display='none';document.getElementById('bad').style.display='block';}
+try{history.replaceState(null,'',location.pathname);}catch(e){}
+if(!token){bad();}else{
+  fetch('/api/register/check',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:token})})
+  .then(function(r){return r.json().then(function(j){return {r:r,j:j};});})
+  .then(function(x){
+    if(!x.r.ok){
+      if(x.r.status===429)document.getElementById('badMsg').textContent='Слишком много попыток, подождите 15 минут';
+      bad();return;
+    }
+    f.style.display='block';
+    if(x.j.reset){
+      isReset=true;
+      document.getElementById('loginRow').style.display='none';
+      var n=document.getElementById('resetNote');n.style.display='block';n.textContent='Новый пароль для '+x.j.login;
+    }else{document.getElementById('login').required=true;}
+  }).catch(function(){document.getElementById('badMsg').textContent='Нет связи с сервером';bad();});
+}
+f.addEventListener('submit',function(e){
+  e.preventDefault();
+  err.style.display='none';
+  var p=document.getElementById('password').value;
+  if(p.length<8){showErr('Пароль должен быть не короче 8 символов');return;}
+  if(p!==document.getElementById('password2').value){showErr('Пароли не совпадают');return;}
+  go.disabled=true;
+  fetch('/api/register',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({token:token,login:isReset?'':document.getElementById('login').value,password:p})
+  }).then(function(r){
+    if(r.ok){location.href='english_ava.html';return;}
+    if(r.status===409)showErr('Такое имя уже занято');
+    else if(r.status===429)showErr('Слишком много попыток, подождите 15 минут');
+    else return r.json().catch(function(){return {};}).then(function(j){
+      if(j.error==='bad_login')showErr('Имя: 2–40 символов, латиница, цифры, точка, дефис, подчёркивание');
+      else if(j.error==='weak_password')showErr('Пароль должен быть не короче 8 символов');
+      else{bad();}
+    });
+    go.disabled=false;
+  }).catch(function(){showErr('Нет связи с сервером');go.disabled=false;});
+});
+</script>
+</body>
+</html>

@@ -4,11 +4,12 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
-const { loadEnv, writeAtomic, readJson, verifyPassword } = require('./common');
+const { loadEnv, writeAtomic, readJson, readMap, own, validLogin, verifyPassword, hashPassword } = require('./common');
 
 const CFG = loadEnv();
 const USERS_FILE = path.join(CFG.DATA_DIR, 'users.json');
 const SESSIONS_FILE = path.join(CFG.DATA_DIR, 'sessions.json');
+const INVITES_FILE = path.join(CFG.DATA_DIR, 'invites.json');
 const COOKIE = 'ailang_sid';
 const MAX_AGE = 180 * 24 * 3600;
 
@@ -16,6 +17,8 @@ const STATIC = {
   'index.html': 'text/html; charset=utf-8',
   'english_ava.html': 'text/html; charset=utf-8',
   'login.html': 'text/html; charset=utf-8',
+  'register.html': 'text/html; charset=utf-8',
+  'admin.html': 'text/html; charset=utf-8',
   'manifest.json': 'application/manifest+json; charset=utf-8',
   'sw.js': 'application/javascript; charset=utf-8',
   'icon-192.png': 'image/png',
@@ -29,12 +32,12 @@ const log = (login, p, status) =>
   console.log(new Date().toISOString() + ' ' + (login || '-') + ' ' + p + ' ' + status);
 
 // ---- сессии ----
-let sessions = {}; // sha256(token) -> {login, created}; перечитывается при изменении файла (users.js гасит сессии)
+let sessions = Object.create(null); // sha256(token) -> {login, created}; перечитывается при изменении файла (users.js гасит сессии)
 let sessionsMtime = -1;
 function fileMtime() { try { return fs.statSync(SESSIONS_FILE).mtimeMs; } catch (e) { return 0; } }
 function refreshSessions() {
   const m = fileMtime();
-  if (m !== sessionsMtime) { sessions = readJson(SESSIONS_FILE, {}); sessionsMtime = m; }
+  if (m !== sessionsMtime) { sessions = readMap(SESSIONS_FILE); sessionsMtime = m; }
 }
 function saveSessions() { writeAtomic(SESSIONS_FILE, JSON.stringify(sessions)); sessionsMtime = fileMtime(); }
 function purgeSessions() {
@@ -45,7 +48,42 @@ function purgeSessions() {
   }
   if (ch) saveSessions();
 }
-function getUsers() { return readJson(USERS_FILE, {}); }
+function purgeInvites() {
+  const inv = getInvites(); const cut = Date.now() - 30 * 86400000; let ch = false;
+  for (const k of Object.keys(inv)) {
+    const i = inv[k];
+    if ((i.usedBy && (i.usedAt || 0) < cut) || (!i.usedBy && i.expires < cut)) { delete inv[k]; ch = true; }
+  }
+  if (ch) saveInvites(inv);
+}
+function getUsers() { return readMap(USERS_FILE); }
+function saveUsers(u) { writeAtomic(USERS_FILE, JSON.stringify(u, null, 2)); }
+function getInvites() { return readMap(INVITES_FILE); }
+function saveInvites(i) { writeAtomic(INVITES_FILE, JSON.stringify(i, null, 2)); }
+function createSession(login) {
+  const token = crypto.randomBytes(32).toString('hex');
+  refreshSessions();
+  sessions[sha256(token)] = { login, created: Date.now() };
+  saveSessions();
+  return token;
+}
+function dropUserSessions(login, exceptHash) {
+  refreshSessions();
+  for (const k of Object.keys(sessions)) if (sessions[k].login === login && k !== exceptHash) delete sessions[k];
+  saveSessions();
+}
+const lastTouch = new Map();
+function touchSeen(login) {
+  const now = Date.now();
+  if (now - (lastTouch.get(login) || 0) < 3600 * 1000) return;
+  lastTouch.set(login, now);
+  const users = getUsers();
+  if (!own(users, login)) return;
+  const prev = Date.parse(users[login].lastSeen || 0) || 0;
+  if (now - prev < 3600 * 1000) return;
+  users[login].lastSeen = new Date(now).toISOString();
+  saveUsers(users);
+}
 function parseCookie(req) {
   const h = req.headers.cookie || '';
   for (const part of h.split(';')) {
@@ -58,12 +96,15 @@ function currentSession(req) {
   const tok = parseCookie(req);
   if (!tok) return null;
   refreshSessions();
-  const s = sessions[sha256(tok)];
+  const sk = sha256(tok);
+  const s = own(sessions, sk) ? sessions[sk] : null;
   if (!s) return null;
   if (Date.now() - s.created > MAX_AGE * 1000) return null;
-  const u = getUsers()[s.login];
+  const users = getUsers();
+  const u = own(users, s.login) ? users[s.login] : null;
   if (!u || u.disabled) return null;
-  return { login: s.login, hash: sha256(tok) };
+  touchSeen(s.login);
+  return { login: s.login, hash: sha256(tok), admin: u.admin === true };
 }
 
 // ---- лимиты ----
@@ -155,7 +196,7 @@ function setCookie(token, maxAge) {
 
 // ---- обработчики ----
 async function handleLogin(req, res, ctx) {
-  const ip = clientIp(req);
+  const ip = 'login:' + clientIp(req);
   if (failCount(ip) >= 10) return [429, send(res, 429, { error: 'too_many_attempts' })][0];
   let body;
   try { body = JSON.parse((await readBody(req, 4096)).toString('utf8')); } catch (e) {
@@ -169,7 +210,8 @@ async function handleLogin(req, res, ctx) {
   }
   const login = String(body.login || '').trim().toLowerCase();
   const password = String(body.password || '');
-  const u = getUsers()[login];
+  const users0 = getUsers();
+  const u = own(users0, login) ? users0[login] : null;
   let ok = false;
   if (u && typeof u.salt === 'string') {
     try { ok = verifyPassword(password, u) && !u.disabled; } catch (e) { ok = false; }
@@ -183,10 +225,7 @@ async function handleLogin(req, res, ctx) {
     ctx.login = login;
     return [401, send(res, 401, { error: 'credentials' })][0];
   }
-  const token = crypto.randomBytes(32).toString('hex');
-  refreshSessions();
-  sessions[sha256(token)] = { login, created: Date.now() };
-  saveSessions();
+  const token = createSession(login);
   ctx.login = login;
   send(res, 200, { login }, { 'Set-Cookie': setCookie(token, MAX_AGE) });
   return 200;
@@ -281,6 +320,181 @@ async function proxyTts(req, res, voiceId) {
   return r.status;
 }
 
+
+// ---- регистрация, приглашения, админка, пароль ----
+function failIp(ip) { failCount(ip); failed.get(ip).push(Date.now()); }
+async function jsonBody(req, res, limit, optional) {
+  let raw;
+  try { raw = (await readBody(req, limit)).toString('utf8'); } catch (e) { bodyFail(res, e); return undefined; }
+  if (optional && !raw.trim()) return {};
+  try {
+    const b = JSON.parse(raw);
+    if (b && typeof b === 'object' && !Array.isArray(b)) return b;
+  } catch (e) {}
+  send(res, 400, { error: 'bad_request' });
+  return undefined;
+}
+function findInvite(token) {
+  if (typeof token !== 'string' || !/^[0-9a-f]{64}$/.test(token)) return null;
+  const invites = getInvites();
+  const id = sha256(token);
+  const inv = own(invites, id) ? invites[id] : null;
+  if (!inv || inv.usedBy || inv.expires <= Date.now()) return null;
+  return { invites, id, inv };
+}
+function newInvite(createdBy, days, note, resetFor) {
+  const token = crypto.randomBytes(32).toString('hex');
+  const invites = getInvites();
+  const now = Date.now();
+  const rec = { created: now, expires: now + days * 86400000, createdBy, note: note || '' };
+  if (resetFor) rec.resetFor = resetFor;
+  invites[sha256(token)] = rec;
+  saveInvites(invites);
+  return token;
+}
+function inviteUrl(req, token) {
+  let host = String(req.headers.host || '');
+  if (!/^[A-Za-z0-9.\-]+(:\d+)?$/.test(host)) host = 'ailang.beautiful-rest.com';
+  return 'https://' + host + '/register.html#t=' + token;
+}
+async function handleRegisterCheck(req, res) {
+  const ip = 'reg:' + clientIp(req);
+  if (failCount(ip) >= 10) return send(res, 429, { error: 'too_many_attempts' }), 429;
+  const b = await jsonBody(req, res, 4096);
+  if (!b) return 400;
+  const f = findInvite(b.token);
+  if (!f) { failIp(ip); return send(res, 400, { error: 'invite' }), 400; }
+  send(res, 200, f.inv.resetFor ? { reset: true, login: f.inv.resetFor } : { reset: false });
+  return 200;
+}
+async function handleRegister(req, res, ctx) {
+  const ip = 'reg:' + clientIp(req);
+  if (failCount(ip) >= 10) return send(res, 429, { error: 'too_many_attempts' }), 429;
+  const b = await jsonBody(req, res, 4096);
+  if (!b) { failIp(ip); return 400; }
+  const f = findInvite(b.token);
+  if (!f) { failIp(ip); return send(res, 400, { error: 'invite' }), 400; }
+  const password = typeof b.password === 'string' ? b.password : '';
+  if (password.length < 8 || password.length > 200) { failIp(ip); return send(res, 400, { error: 'weak_password' }), 400; }
+  const users = getUsers();
+  let login;
+  if (f.inv.resetFor) {
+    login = f.inv.resetFor;
+    if (!own(users, login)) { failIp(ip); return send(res, 400, { error: 'invite' }), 400; }
+    Object.assign(users[login], hashPassword(password));
+  } else {
+    login = String(b.login || '').trim().toLowerCase();
+    if (!validLogin(login)) { failIp(ip); return send(res, 400, { error: 'bad_login' }), 400; }
+    if (own(users, login)) { failIp(ip); return send(res, 409, { error: 'taken' }), 409; }
+    users[login] = Object.assign(hashPassword(password), { created: new Date().toISOString(), disabled: false });
+  }
+  saveUsers(users);
+  f.inv.usedBy = login; f.inv.usedAt = Date.now();
+  saveInvites(f.invites);
+  if (f.inv.resetFor) dropUserSessions(login);
+  const token = createSession(login);
+  ctx.login = login;
+  send(res, 200, { login }, { 'Set-Cookie': setCookie(token, MAX_AGE) });
+  return 200;
+}
+async function handlePassword(req, res, sess) {
+  const ip = 'pw:' + clientIp(req);
+  if (failCount(ip) >= 10) return send(res, 429, { error: 'too_many_attempts' }), 429;
+  const b = await jsonBody(req, res, 4096);
+  if (!b) return 400;
+  const users = getUsers();
+  const u = own(users, sess.login) ? users[sess.login] : null;
+  let ok = false;
+  try { ok = !!u && typeof b.old === 'string' && verifyPassword(b.old, u); } catch (e) {}
+  if (!ok) { failIp(ip); return send(res, 403, { error: 'wrong_old' }), 403; }
+  if (typeof b.new !== 'string' || b.new.length < 8 || b.new.length > 200) return send(res, 400, { error: 'weak_password' }), 400;
+  Object.assign(u, hashPassword(b.new));
+  saveUsers(users);
+  dropUserSessions(sess.login, sess.hash);
+  send(res, 200, { ok: true });
+  return 200;
+}
+function invitePublic(id, i) {
+  const now = Date.now();
+  return {
+    id: id.slice(0, 16), note: i.note || '', created: i.created, expires: i.expires,
+    createdBy: i.createdBy, resetFor: i.resetFor || null, usedBy: i.usedBy || null, usedAt: i.usedAt || null,
+    status: i.usedBy ? 'used' : (i.expires <= now ? 'expired' : 'active'),
+  };
+}
+async function handleAdmin(req, res, sess, pathname) {
+  if (!sess.admin) return send(res, 403, { error: 'forbidden' }), 403;
+  const m = req.method;
+  if (pathname === '/api/admin/invites' && m === 'POST') {
+    const b = await jsonBody(req, res, 4096, true);
+    if (!b) return 400;
+    let days = 7;
+    if (b.days !== undefined) {
+      days = Number(b.days);
+      if (!Number.isInteger(days) || days < 1 || days > 30) return send(res, 400, { error: 'bad_days' }), 400;
+    }
+    let note = '';
+    if (b.note !== undefined) {
+      if (typeof b.note !== 'string' || b.note.length > 60) return send(res, 400, { error: 'bad_note' }), 400;
+      note = b.note.trim();
+    }
+    const token = newInvite(sess.login, days, note, null);
+    send(res, 200, { url: inviteUrl(req, token), days });
+    return 200;
+  }
+  if (pathname === '/api/admin/invites' && m === 'GET') {
+    const inv = getInvites();
+    const list = Object.keys(inv).map((k) => invitePublic(k, inv[k])).sort((a, b) => b.created - a.created);
+    send(res, 200, { invites: list });
+    return 200;
+  }
+  let mm = pathname.match(/^\/api\/admin\/invites\/([0-9a-f]{16})$/);
+  if (mm && m === 'DELETE') {
+    const inv = getInvites();
+    const key = Object.keys(inv).find((k) => k.slice(0, 16) === mm[1]);
+    if (!key) return send(res, 404, { error: 'not_found' }), 404;
+    delete inv[key];
+    saveInvites(inv);
+    send(res, 200, { ok: true });
+    return 200;
+  }
+  if (pathname === '/api/admin/users' && m === 'GET') {
+    const users = getUsers();
+    const list = Object.keys(users).map((l) => ({
+      login: l, admin: users[l].admin === true, disabled: !!users[l].disabled,
+      created: users[l].created || null, lastSeen: users[l].lastSeen || null,
+    }));
+    send(res, 200, { users: list });
+    return 200;
+  }
+  mm = pathname.match(/^\/api\/admin\/users\/([^/]+)\/(disable|enable|reset)$/);
+  if (mm && m === 'POST') {
+    let login;
+    try { login = decodeURIComponent(mm[1]); } catch (e) { return send(res, 400, { error: 'bad_request' }), 400; }
+    const act = mm[2];
+    const users = getUsers();
+    if (!own(users, login)) return send(res, 404, { error: 'not_found' }), 404;
+    if ((act === 'disable' || act === 'reset') && login === sess.login) return send(res, 400, { error: 'self' }), 400;
+    if (act === 'enable' || act === 'disable') {
+      users[login].disabled = act === 'disable';
+      saveUsers(users);
+      if (act === 'disable') dropUserSessions(login);
+      send(res, 200, { ok: true });
+      return 200;
+    }
+    if (users[login].disabled) return send(res, 400, { error: 'disabled' }), 400;
+    // reset: старый пароль больше не действует (подставляем случайный неизвестный), сессии гасим
+    Object.assign(users[login], hashPassword(crypto.randomBytes(24).toString('hex')));
+    saveUsers(users);
+    dropUserSessions(login);
+    const token = newInvite(sess.login, 7, '', login);
+    send(res, 200, { url: inviteUrl(req, token), login, days: 7 });
+    return 200;
+  }
+  send(res, 404, { error: 'not_found' });
+  return 404;
+}
+
 function serveStatic(req, res, pathname) {
   let name = pathname === '/' ? 'index.html' : pathname.replace(/^\//, '');
   if (!Object.prototype.hasOwnProperty.call(STATIC, name) || (req.method !== 'GET' && req.method !== 'HEAD')) {
@@ -302,6 +516,17 @@ function serveStatic(req, res, pathname) {
   return 200;
 }
 
+const JSON_ROUTES = new Set(['/api/login', '/api/register', '/api/register/check', '/api/password', '/api/claude', '/api/admin/invites']);
+// CSRF: Origin (если есть) должен совпадать; JSON-ручки требуют application/json
+function guardWrite(req, res, pathname) {
+  if (req.method === 'GET' || req.method === 'HEAD') return 0;
+  const origin = req.headers.origin;
+  if (origin !== undefined && origin !== CFG.ALLOWED_ORIGIN) { send(res, 403, { error: 'origin' }); return 403; }
+  if (req.method === 'POST' && (JSON_ROUTES.has(pathname) || pathname.startsWith('/api/tts/'))) {
+    if (!/^application\/json\s*(;|$)/i.test(req.headers['content-type'] || '')) { send(res, 415, { error: 'content_type' }); return 415; }
+  }
+  return 0;
+}
 const server = http.createServer(async (req, res) => {
   let pathname = '/';
   let login = null;
@@ -312,15 +537,24 @@ const server = http.createServer(async (req, res) => {
       status = serveStatic(req, res, pathname);
       return;
     }
+    { const g = guardWrite(req, res, pathname); if (g) { status = g; return; } }
     if (pathname === '/api/login' && req.method === 'POST') {
       const ctx = {};
       try { status = await handleLogin(req, res, ctx); } finally { login = ctx.login || null; }
       return;
     }
+    if (pathname === '/api/register' && req.method === 'POST') {
+      const ctx = {};
+      try { status = await handleRegister(req, res, ctx); } finally { login = ctx.login || null; }
+      return;
+    }
+    if (pathname === '/api/register/check' && req.method === 'POST') { status = await handleRegisterCheck(req, res); return; }
     const sess = currentSession(req);
     if (!sess) { status = 401; send(res, 401, { error: 'auth' }); return; }
     login = sess.login;
-    if (pathname === '/api/me' && req.method === 'GET') { status = 200; send(res, 200, { login }); return; }
+    if (pathname === '/api/me' && req.method === 'GET') { status = 200; send(res, 200, { login, admin: sess.admin }); return; }
+    if (pathname === '/api/password' && req.method === 'POST') { status = await handlePassword(req, res, sess); return; }
+    if (pathname.startsWith('/api/admin/')) { status = await handleAdmin(req, res, sess, pathname); return; }
     if (pathname === '/api/logout' && req.method === 'POST') {
       refreshSessions(); delete sessions[sess.hash]; saveSessions();
       status = 200;
@@ -341,6 +575,6 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
-purgeSessions();
-setInterval(purgeSessions, 24 * 3600 * 1000).unref();
+purgeSessions(); purgeInvites();
+setInterval(() => { purgeSessions(); purgeInvites(); }, 24 * 3600 * 1000).unref();
 server.listen(CFG.PORT, '127.0.0.1', () => console.log('ailang listening on 127.0.0.1:' + CFG.PORT));

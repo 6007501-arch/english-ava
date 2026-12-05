@@ -2,7 +2,7 @@
 // CLI: node server/users.js add|passwd|disable|enable|list [login]
 const path = require('path');
 const crypto = require('crypto');
-const { loadEnv, writeAtomic, readJson, hashPassword } = require('./common');
+const { loadEnv, writeAtomic, readJson, readMap, own, validLogin, hashPassword } = require('./common');
 
 const CFG = loadEnv();
 const USERS_FILE = path.join(CFG.DATA_DIR, 'users.json');
@@ -14,10 +14,10 @@ function genPassword() {
   for (let i = 0; i < 10; i++) s += ALPHABET[crypto.randomInt(ALPHABET.length)];
   return s;
 }
-const load = () => readJson(USERS_FILE, {});
+const load = () => readMap(USERS_FILE);
 const save = (u) => writeAtomic(USERS_FILE, JSON.stringify(u, null, 2));
 function dropSessions(login) {
-  const s = readJson(SESSIONS_FILE, {});
+  const s = readMap(SESSIONS_FILE);
   for (const k of Object.keys(s)) if (s[k].login === login) delete s[k];
   writeAtomic(SESSIONS_FILE, JSON.stringify(s));
 }
@@ -29,18 +29,22 @@ const users = load();
 if (cmd === 'list') {
   const names = Object.keys(users);
   if (!names.length) console.log('(пользователей нет)');
-  for (const n of names) console.log(n + (users[n].disabled ? '  [отключён]' : '') + '  создан ' + users[n].created);
-} else if (['add', 'passwd', 'disable', 'enable', 'delete'].includes(cmd)) {
-  if (!/^[a-z0-9._-]{2,40}$/.test(login)) die('Укажите логин (a-z, 0-9, . _ -, 2-40 символов)');
+  for (const n of names) console.log(n + (users[n].disabled ? '  [отключён]' : '') + (users[n].admin ? '  [админ]' : '') + '  создан ' + users[n].created);
+} else if (['add', 'passwd', 'disable', 'enable', 'delete', 'admin', 'unadmin'].includes(cmd)) {
+  if (!validLogin(login)) die('Укажите логин (a-z, 0-9, . _ -, 2-40 символов)');
   if (cmd === 'add') {
-    if (users[login]) die('Ошибка: логин «' + login + '» уже есть');
+    if (own(users, login)) die('Ошибка: логин «' + login + '» уже есть');
     const pw = genPassword();
     users[login] = Object.assign(hashPassword(pw), { created: new Date().toISOString(), disabled: false });
     save(users);
     console.log('Пользователь: ' + login + '\nПароль (показан один раз): ' + pw);
   } else {
-    if (!users[login]) die('Ошибка: логина «' + login + '» нет');
-    if (cmd === 'delete') {
+    if (!own(users, login)) die('Ошибка: логина «' + login + '» нет');
+    if (cmd === 'admin' || cmd === 'unadmin') {
+      if (cmd === 'admin') users[login].admin = true; else delete users[login].admin;
+      save(users);
+      console.log(login + (cmd === 'admin' ? ' теперь админ' : ' больше не админ'));
+    } else if (cmd === 'delete') {
       delete users[login];
       save(users); dropSessions(login);
       console.log(login + ' удалён');
@@ -57,5 +61,5 @@ if (cmd === 'list') {
     }
   }
 } else {
-  die('Использование: node server/users.js add|passwd|disable|enable|delete <login> | list');
+  die('Использование: node server/users.js add|passwd|disable|enable|delete|admin|unadmin <login> | list');
 }
