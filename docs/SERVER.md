@@ -34,11 +34,15 @@
 
 ## 4. Пользователи
 
+Проще всего с дев-машины: `bash deploy/add-user.sh anton masha` — заводит (или выдаёт новый пароль) и печатает пароли только в терминале.
+
+
 На сервере от root:
 ```
 sudo -u ailang -H env ENV_FILE=/opt/ailang/.env node /opt/ailang/app/server/users.js add <логин>
 ... passwd <логин>     # новый пароль, сессии сбрасываются
 ... disable <логин>    # отключить (enable — вернуть)
+... delete <логин>     # удалить
 ... list
 ```
 Пароль печатается один раз.

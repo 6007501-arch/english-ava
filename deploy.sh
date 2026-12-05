@@ -16,7 +16,7 @@ rsync -az --delete -e "$SSH" \
   --exclude='*' ./ "$HOST:$DEST/"
 
 echo "== Права и перезапуск"
-$SSH "$HOST" "chown -R ailang:ailang $DEST && sudo -u ailang -H bash -lc 'pm2 startOrReload $DEST/deploy/ecosystem.config.js && pm2 save'"
+$SSH "$HOST" "chown -R ailang:ailang $DEST && cd /opt/ailang && sudo -u ailang -H bash -lc 'pm2 startOrReload $DEST/deploy/ecosystem.config.js && pm2 save'"
 
 echo "== Проверка"
 sleep 2

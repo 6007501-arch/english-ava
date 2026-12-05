@@ -30,7 +30,7 @@ if (cmd === 'list') {
   const names = Object.keys(users);
   if (!names.length) console.log('(пользователей нет)');
   for (const n of names) console.log(n + (users[n].disabled ? '  [отключён]' : '') + '  создан ' + users[n].created);
-} else if (['add', 'passwd', 'disable', 'enable'].includes(cmd)) {
+} else if (['add', 'passwd', 'disable', 'enable', 'delete'].includes(cmd)) {
   if (!/^[a-z0-9._-]{2,40}$/.test(login)) die('Укажите логин (a-z, 0-9, . _ -, 2-40 символов)');
   if (cmd === 'add') {
     if (users[login]) die('Ошибка: логин «' + login + '» уже есть');
@@ -40,7 +40,11 @@ if (cmd === 'list') {
     console.log('Пользователь: ' + login + '\nПароль (показан один раз): ' + pw);
   } else {
     if (!users[login]) die('Ошибка: логина «' + login + '» нет');
-    if (cmd === 'passwd') {
+    if (cmd === 'delete') {
+      delete users[login];
+      save(users); dropSessions(login);
+      console.log(login + ' удалён');
+    } else if (cmd === 'passwd') {
       const pw = genPassword();
       Object.assign(users[login], hashPassword(pw));
       save(users); dropSessions(login);
@@ -53,5 +57,5 @@ if (cmd === 'list') {
     }
   }
 } else {
-  die('Использование: node server/users.js add|passwd|disable|enable <login> | list');
+  die('Использование: node server/users.js add|passwd|disable|enable|delete <login> | list');
 }
