@@ -80,6 +80,21 @@ input:disabled{opacity:.5}
 @keyframes blink{0%,80%,100%{opacity:.2}40%{opacity:1}}
 .replay{margin:0 0 10px;padding:6px 10px;border:none;border-radius:8px;background:#334155;color:#e2e8f0;font-size:13px;cursor:pointer}
 #feedback button{margin-top:8px;padding:8px 14px;border:none;border-radius:8px;background:#38bdf8;color:#0f172a;font-weight:600;cursor:pointer;display:block}
+#customTopic{margin:0}
+.topic-free{width:100%;padding:14px;border-radius:10px;border:none;background:#38bdf8;color:#0f172a;font-size:16px;font-weight:600;cursor:pointer;margin-bottom:10px}
+.topic-custom{margin:0 0 10px}
+.topic-custom .row{margin-bottom:0}
+.topic-custom button{padding:0 14px;border-radius:10px;border:none;background:#334155;color:#e2e8f0;font-size:15px;font-weight:600;cursor:pointer}
+#hfToggleRow{display:flex;align-items:center;gap:8px;font-size:14px;color:#cbd5e1;margin:0 0 10px;cursor:pointer}
+#hfToggleRow input{flex:none;width:20px;height:20px;padding:0}
+#hfPanel{display:none;margin:0 0 10px}
+#hfState{font-size:16px;font-weight:600;text-align:center;min-height:24px;margin-bottom:10px;color:#94a3b8}
+#hfState.listen{color:#86efac}
+#hfState.think{color:#fde68a}
+#hfState.speak{color:#38bdf8}
+#hfState.pause{color:#fca5a5}
+#hfMain{width:100%;padding:16px;border-radius:12px;border:none;background:#38bdf8;color:#0f172a;font-size:18px;font-weight:700;cursor:pointer;margin-bottom:8px}
+#hfStop{display:none;width:100%;padding:20px;border-radius:12px;border:none;background:#ef4444;color:#fff;font-size:22px;font-weight:700;cursor:pointer}
 </style>
 </head>
 <body>
@@ -166,7 +181,11 @@ input:disabled{opacity:.5}
 </div>
 
 <div id="scrTopics" class="screen">
-<div class="h2">Выберите тему разговора</div>
+<div class="h2">Свободный разговор</div>
+<button type="button" class="topic-free" id="topicFree">&#128172; Свободный разговор (без темы)</button>
+<div class="topic-custom"><div class="ru" style="margin-bottom:6px">Своя тема — по-русски или по-английски:</div>
+<div class="row"><input id="customTopic" type="text" maxlength="100" placeholder="Например: футбол / my job" autocomplete="off" enterkeyhint="go"><button type="button" id="customTopicGo">Начать</button></div></div>
+<div class="ru">Или выберите готовую тему:</div>
 <div class="topic-btns" id="topicBtns"></div>
 <div id="topicMsg" class="ru"></div>
 <button type="button" class="back" id="topicsBack">Назад в меню</button>
@@ -176,6 +195,12 @@ input:disabled{opacity:.5}
 <div class="h2" id="chatTitle"></div>
 <div id="chatLog"></div>
 <div id="chatLoading">Ava печатает<span>.</span><span>.</span><span>.</span></div>
+<label id="hfToggleRow"><input type="checkbox" id="hfToggle"> Без кнопки (слушает сам)</label>
+<div id="hfPanel">
+<div id="hfState"></div>
+<button type="button" id="hfMain">Начать разговор</button>
+<button type="button" id="hfStop">&#9632; Стоп</button>
+</div>
 <div id="chatIO"></div>
 <button type="button" class="back" id="chatTopic">Другая тема</button>
 <button type="button" class="back" id="chatBack">Назад в меню</button>
@@ -289,6 +314,30 @@ var SILENCE_MS=1800;
 var SILENCE_RMS=0.02;
 var speechEpoch=0,voiceEpoch=0,dropRecording=false;
 var currentUtterance=null;
+var speakDone=null,speakWatch=null;
+function fireSpeakDone(){
+  if(speakWatch){clearTimeout(speakWatch);speakWatch=null;}
+  if(speakHard){clearTimeout(speakHard);speakHard=null;}
+  var cb=speakDone;speakDone=null;
+  if(cb){try{cb();}catch(e){dbg('speakDone error: '+(e&&e.message?e.message:e));}}
+}
+function stillSpeaking(){
+  try{var s=window.speechSynthesis;if(s&&(s.speaking||s.pending))return true;}catch(e){}
+  try{if(elevenAudio&&!elevenAudio.paused&&!elevenAudio.ended)return true;}catch(e){}
+  return false;
+}
+var speakHard=null;
+function armSpeakWatch(len){
+  if(speakHard)clearTimeout(speakHard);
+  speakHard=setTimeout(function(){speakHard=null;if(speakDone){dbg('speak hard cap');fireSpeakDone();}},60000);
+  if(speakWatch)clearTimeout(speakWatch);
+  speakWatch=setTimeout(function check(){
+    speakWatch=null;
+    if(!speakDone)return;
+    if(stillSpeaking()){speakWatch=setTimeout(check,1500);return;}
+    dbg('speak watchdog fired');fireSpeakDone();
+  },8000+len*200);
+}
 var unlockUtterance=null;
 var cachedVoices=[];
 function dbg(msg){
@@ -400,6 +449,7 @@ function speakBrowser(t,reason){
   try{
     if(!window.speechSynthesis){
       dbg('speak: speechSynthesis undefined');
+      fireSpeakDone();
       return;
     }
     var u=new SpeechSynthesisUtterance(t);
@@ -413,6 +463,8 @@ function speakBrowser(t,reason){
     if(voice)u.voice=voice;
     currentUtterance=u;
     attachUttLog(u,'speak');
+    u.onend=function(){dbg('speak onend');if(currentUtterance===u)fireSpeakDone();};
+    u.onerror=function(e){dbg('speak onerror '+(e&&e.error?e.error:e));if(currentUtterance===u)fireSpeakDone();};
     dbg('before speak text='+JSON.stringify(t)+' lang='+u.lang+' rate='+u.rate+' volume='+u.volume+' voice='+(voice&&voice.name?voice.name:'default')+' speed='+getElevenSpeed());
     setTimeout(function(){
       try{
@@ -424,10 +476,12 @@ function speakBrowser(t,reason){
         dbg('after speak '+synthState());
       }catch(e){
         dbg('speak timeout error: '+(e&&e.message?e.message:e)+' '+synthState());
+        fireSpeakDone();
       }
     },0);
   }catch(e){
     dbg('speak error: '+(e&&e.message?e.message:e)+' '+synthState());
+    fireSpeakDone();
   }
 }
 var elevenAudio=null;
@@ -457,11 +511,12 @@ function ensureElevenAudio(){
     elevenListenersBound=true;
     elevenAudio.addEventListener('play',function(){dbg('audio play');});
     elevenAudio.addEventListener('playing',function(){dbg('audio playing');});
-    elevenAudio.addEventListener('ended',function(){dbg('audio ended');});
+    elevenAudio.addEventListener('ended',function(){dbg('audio ended');if(String(elevenAudio.src).indexOf('data:')!==0)fireSpeakDone();});
     elevenAudio.addEventListener('error',function(){
       var err=elevenAudio&&elevenAudio.error;
       var msg=err?(err.code+(err.message?' '+err.message:'')):'unknown';
       dbg('audio error '+msg);
+      if(String(elevenAudio.src).indexOf('data:')!==0)fireSpeakDone();
     });
   }
   return elevenAudio;
@@ -494,10 +549,11 @@ function playElevenUrl(url){
     var p=audio.play();
     if(p&&p.then){
       p.then(function(){dbg('audio play() resolved');})
-       .catch(function(e){dbg('audio play() rejected: '+(e&&e.message?e.message:e));});
+       .catch(function(e){dbg('audio play() rejected: '+(e&&e.message?e.message:e));fireSpeakDone();});
     }
   }catch(e){
     dbg('audio play error: '+(e&&e.message?e.message:e));
+    fireSpeakDone();
   }
 }
 function elevenErrorMessage(status,txt){
@@ -549,7 +605,11 @@ function speakElevenLabs(t){
     if(gen===speechEpoch)speakBrowser(t,'network '+(e&&e.message?e.message:e));
   });
 }
-function speak(t){
+function speak(t,onDone){
+  speakDone=onDone||null;
+  if(onDone)armSpeakWatch(String(t||'').length);
+  else if(speakWatch){clearTimeout(speakWatch);speakWatch=null;}
+  if(!t){fireSpeakDone();return;}
   if(useBrowserVoice()){speakBrowser(t);return;}
   if(elevenCache[elevenCacheKey(t)]){
     dbg('ElevenLabs cache hit voice='+getElevenVoice()+' speed='+getElevenSpeed());
@@ -560,6 +620,9 @@ function speak(t){
 }
 function stopSpeech(){
   speechEpoch++;
+  speakDone=null;
+  if(speakWatch){clearTimeout(speakWatch);speakWatch=null;}
+  if(speakHard){clearTimeout(speakHard);speakHard=null;}
   try{if(elevenAudio)elevenAudio.pause();}catch(e){}
   try{var s=window.speechSynthesis;if(s&&(s.speaking||s.pending))s.cancel();}catch(e){}
 }
@@ -879,6 +942,7 @@ function setScreen(id){
   currentScreen=id;
 }
 function showScreen(id){
+  hfStop();
   stopSpeech();
   abortVoice();
   busy=false;
@@ -903,8 +967,9 @@ function onVoiceText(text){
 
 /* ---- Claude ---- */
 function claudeError(code,message){return {code:code,message:message};}
-function callClaude(system,messages,maxTokens){
+function callClaude(system,messages,maxTokens,signal){
   return apiFetch('/api/claude',{
+    signal:signal,
     method:'POST',
     headers:{'content-type':'application/json'},
     body:JSON.stringify({model:CLAUDE_MODEL,max_tokens:maxTokens,system:system,messages:messages})
@@ -938,7 +1003,8 @@ function callClaude(system,messages,maxTokens){
       if(!out)throw claudeError('empty','Claude вернул пустой ответ. Попробуйте ещё раз.');
       return out;
     });
-  },function(){
+  },function(e){
+    if(e&&e.name==='AbortError')throw claudeError('aborted','');
     throw claudeError('network','Нет сети или Claude не отвечает. Проверьте подключение и попробуйте ещё раз.');
   });
 }
@@ -1262,7 +1328,7 @@ document.getElementById('lessonBack').addEventListener('click',openLessonList);
 
 /* ---- Free talk ---- */
 var TOPICS=['Daily routine','Family','Free time','Food','Travel','Work','Past experiences','Future plans','Opinions','Weather'];
-var chatTopic='',chatHistory=[],chatBusy=false;
+var chatTopic='',chatHistory=[],chatBusy=false,chatAbort=null,avaSpeaking=false;
 var chatLog=document.getElementById('chatLog');
 var chatLoading=document.getElementById('chatLoading');
 function renderTopics(){
@@ -1290,14 +1356,28 @@ function openTopics(){
   renderTopics();
 }
 function chatSystemPrompt(topic){
+  var t=topic
+    ?'Hold a lively, natural conversation on this topic: "'+topic+'" (the topic may be written in Russian; understand it and talk about it in English). '
+    :'There is no fixed topic. Start with a simple friendly question about the student\'s day or life, then follow where the student takes the conversation. ';
   return 'You are Ava, a friendly English teacher for a Russian-speaking Pre-Intermediate (A2-B1) student. '
-   +'Hold a lively, natural conversation on the topic: '+topic+'. Rules: '
-   +'1) Ask exactly ONE question at a time. Keep every message short (2-4 sentences) and use simple English. '
+   +t+'Rules: '
+   +'1) Speak simply and keep every message SHORT: 1-3 sentences. End with exactly ONE question to keep the conversation going. '
    +'2) You start the conversation yourself: a short greeting and your first question. '
    +'3) If the student\'s last message contains a mistake, first answer naturally in English, then on a NEW line start with the marker \uD83D\uDCA1 '
    +'and give a brief but COMPLETE correction with a short grammar explanation IN RUSSIAN. Do not cut the explanation mid-sentence. If there is no mistake, do not write a \uD83D\uDCA1 line. '
    +'4) The English part before \uD83D\uDCA1 must not contain Russian. '
    +'5) No markdown, no lists, no emoji except the \uD83D\uDCA1 marker.';
+}
+var CHAT_MAX_MSGS=20;
+function chatMessagesForApi(){
+  var m=chatHistory.slice(-CHAT_MAX_MSGS),out=[];
+  m.forEach(function(x){
+    var last=out[out.length-1];
+    if(last&&last.role===x.role)last.content+='\n'+x.content;
+    else out.push({role:x.role,content:x.content});
+  });
+  while(out.length&&out[0].role!=='user')out.shift();
+  return out;
 }
 function splitReply(text){
   var eng=text,expl='';
@@ -1393,37 +1473,48 @@ function setChatBusy(b){
   busy=b;
 }
 function startChat(topic){
+  topic=String(topic||'').replace(/\s+/g,' ').trim().slice(0,100);
   chatTopic=topic;
-  chatHistory=[{role:'user',content:'Please start the conversation. Topic: '+topic+'.'}];
+  chatHistory=[{role:'user',content:topic?'Please start the conversation. Topic: '+topic+'.':'Please start the conversation with a simple question.'}];
   showScreen('scrChat');
   chatIO.appendChild(ioBlock);
   ioBlock.style.display='block';
   inp.placeholder='Write in English or tap the mic...';
   currentSend=chatSend;
   chatLog.textContent='';
-  document.getElementById('chatTitle').textContent='Свободный разговор · '+topic;
+  document.getElementById('chatTitle').textContent='Свободный разговор'+(topic?' · '+topic:'');
+  applyHfUi();
   requestChatReply(null);
 }
 function requestChatReply(restoreText){
   setChatBusy(true);
   var topic=chatTopic;
   var history=chatHistory;
-  callClaude(chatSystemPrompt(topic),history,700).then(function(text){
+  if(hfActive)hfSetState('think','Думаю…');
+  chatAbort=(typeof AbortController!=='undefined')?new AbortController():null;
+  callClaude(chatSystemPrompt(topic),chatMessagesForApi(),700,chatAbort?chatAbort.signal:undefined).then(function(text){
     if(currentScreen!=='scrChat'||history!==chatHistory)return;
     chatHistory.push({role:'assistant',content:text});
     var parts=splitReply(text);
     addBubble('ava',parts.eng||text,parts.expl);
     setChatBusy(false);
-    if(parts.eng)speak(parts.eng);
+    if(parts.eng){
+      avaSpeaking=true;
+      if(hfActive)hfSetState('speak','Ava говорит…');
+      speak(parts.eng,function(){avaSpeaking=false;if(hfActive)hfListenSoon();});
+    }else if(hfActive)hfListenSoon();
   },function(err){
     if(currentScreen!=='scrChat'||history!==chatHistory)return;
     setChatBusy(false);
+    var aborted=err.code==='aborted';
+    if(aborted&&chatHistory.length>1)return;
+    if(!aborted&&hfActive)hfPause(err.message);
     if(chatHistory.length>1){
       chatHistory.pop();
       if(restoreText)inp.value=restoreText;
       addBubble('err',err.message);
     }else{
-      var bub=addBubble('err',err.message);
+      var bub=addBubble('err',aborted?'Остановлено.':err.message);
       var retry=document.createElement('button');
       retry.type='button';
       retry.textContent='Повторить';
@@ -1444,7 +1535,260 @@ function chatSend(v){
 }
 document.getElementById('chatBack').addEventListener('click',function(){showScreen('scrMenu');});
 document.getElementById('chatTopic').addEventListener('click',openTopics);
+document.getElementById('topicFree').addEventListener('click',function(){startChat('');});
+function startCustomTopic(){
+  var v=document.getElementById('customTopic').value.trim();
+  if(!v){document.getElementById('topicMsg').textContent='Введите тему или выберите готовую.';return;}
+  startChat(v);
+}
+document.getElementById('customTopicGo').addEventListener('click',startCustomTopic);
+document.getElementById('customTopic').addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();startCustomTopic();}});
 document.getElementById('topicsBack').addEventListener('click',function(){showScreen('scrMenu');});
+
+/* ---- Hands-free (без кнопки) ---- */
+var HF_SILENCE_MS=1000;      /* тишина, после которой фраза считается законченной */
+var HF_MIN_SPEECH_MS=400;    /* более короткие звуки отбрасываем */
+var HF_MAX_SPEECH_MS=30000;  /* максимум одной фразы */
+var HF_CALIB_MS=300;         /* авто-калибровка шума в начале прослушивания */
+var HF_START_DELAY_MS=300;   /* пауза после озвучки перед включением слуха */
+var HF_IDLE_RESTART_MS=8000; /* если никто не говорит — перезапуск записи, чтобы не копить тишину */
+var HF_MAX_EMPTY=2;
+var HF_MAX_TURNS=15;           /* автоходов подряд без касания экрана */
+var HF_MAX_IDLE_MS=10*60*1000; /* или столько без касания */
+var hfTurns=0,hfLastTouch=Date.now(),hfStarting=false;
+function hfTouch(){hfTurns=0;hfLastTouch=Date.now();}
+['pointerdown','touchstart','keydown'].forEach(function(ev){document.addEventListener(ev,hfTouch,true);});
+var HF_JUNK=['thank you','thanks','thanks for watching','thank you for watching','you','bye','bye bye','subtitles by','subtitles by the amara.org community','please subscribe','okay','ok'];
+function hfIsJunk(t){
+  var n=String(t||'').toLowerCase().replace(/[^a-z\u0400-\u04ff0-9' ]+/g,' ').replace(/\s+/g,' ').trim();
+  if(!n)return true;
+  if(HF_JUNK.indexOf(n)!==-1)return true;
+  if(/^subtitles? by\b/.test(n))return true;
+  return false;
+}
+var HF_LS='englishAva.handsFree';
+var hfStopCount=0;
+var hfActive=false,hfPaused=false,hfEpoch=0,hfStream=null,hfCtx=null,hfAnalyser=null,hfData=null,hfRec=null,hfTick=null,hfAbort=null,hfEmpty=0,hfMime='';
+var hfToggle=document.getElementById('hfToggle'),hfPanel=document.getElementById('hfPanel'),hfStateEl=document.getElementById('hfState'),hfMainBtn=document.getElementById('hfMain'),hfStopBtn=document.getElementById('hfStop');
+try{hfToggle.checked=localStorage.getItem(HF_LS)==='1';}catch(e){}
+function hfSetState(kind,text){
+  hfStateEl.className=kind||'';
+  hfStateEl.textContent=text||'';
+  hfMainBtn.style.display=(!hfActive||hfPaused)?'block':'none';
+  hfMainBtn.textContent=hfActive?'Нажмите, чтобы продолжить':'Начать разговор';
+  hfStopBtn.style.display=hfActive?'block':'none';
+}
+function applyHfUi(){
+  var on=hfToggle.checked&&currentScreen==='scrChat';
+  hfPanel.style.display=on?'block':'none';
+  if(currentScreen==='scrChat')ioBlock.style.display=on?'none':'block';
+  if(on&&!hfActive)hfSetState('','');
+}
+hfToggle.addEventListener('change',function(){
+  try{localStorage.setItem(HF_LS,hfToggle.checked?'1':'0');}catch(e){}
+  if(!hfToggle.checked)hfStop();
+  applyHfUi();
+});
+function hfRms(){
+  hfAnalyser.getByteTimeDomainData(hfData);
+  var sum=0;
+  for(var n=0;n<hfData.length;n++){var v=(hfData[n]-128)/128;sum+=v*v;}
+  return Math.sqrt(sum/hfData.length);
+}
+function hfDropRec(){
+  if(hfTick){clearInterval(hfTick);hfTick=null;}
+  if(hfRec){
+    var r=hfRec;hfRec=null;r.__drop=true;
+    try{if(r.state!=='inactive')r.stop();}catch(e){}
+  }
+}
+function hfNewRec(){
+  var chunks=[],rec;
+  try{rec=hfMime?new MediaRecorder(hfStream,{mimeType:hfMime}):new MediaRecorder(hfStream);}
+  catch(e){try{rec=new MediaRecorder(hfStream);}catch(e2){return null;}}
+  rec.ondataavailable=function(e){if(e.data&&e.data.size)chunks.push(e.data);};
+  rec.onstop=function(){
+    if(rec.__drop)return;
+    var mime=rec.mimeType||hfMime||(chunks[0]&&chunks[0].type)||'audio/webm';
+    hfTranscribe(new Blob(chunks,{type:mime}),mime,rec.__ep);
+  };
+  rec.__ep=hfEpoch;
+  try{rec.start();}catch(e){return null;}
+  return rec;
+}
+function hfListenSoon(){
+  var ep=hfEpoch;
+  setTimeout(function(){if(hfActive&&ep===hfEpoch&&!hfPaused&&!avaSpeaking&&!chatBusy&&!hfTick&&!hfRec)hfListen();},HF_START_DELAY_MS);
+}
+function hfNext(){
+  if(!hfActive||hfPaused)return;
+  if(avaSpeaking){hfSetState('speak','Ava говорит…');return;}
+  if(chatBusy){hfSetState('think','Думаю…');return;}
+  hfListen();
+}
+function hfListen(){
+  hfDropRec();
+  if(!hfActive)return;
+  if(hfCtx&&hfCtx.state!=='running'){try{hfCtx.resume();}catch(e){}}
+  if(hfTurns>=HF_MAX_TURNS||Date.now()-hfLastTouch>HF_MAX_IDLE_MS){hfPause('Продолжаем? Нажмите, чтобы продолжить');return;}
+  var ep=hfEpoch;
+  hfPaused=false;
+  hfSetState('listen','Слушаю…');
+  hfRec=hfNewRec();
+  if(!hfRec){hfPause('Не удалось начать запись. Введите ответ текстом (выключите «Без кнопки»).');return;}
+  var st={phase:'calib',t0:Date.now(),recStart:Date.now(),levels:[],thr:0.02,above:0,speechStart:0,lastVoice:0};
+  hfTick=setInterval(function(){
+    if(ep!==hfEpoch||!hfActive){hfDropRec();return;}
+    var now=Date.now(),level=hfRms();
+    if(st.phase==='calib'){
+      st.levels.push(level);
+      if(now-st.t0>=HF_CALIB_MS){
+        st.levels.sort(function(a,b){return a-b;});
+        var noise=st.levels[Math.floor(st.levels.length/2)]||0;
+        st.thr=Math.max(0.02,Math.min(0.08,noise*3+0.01));
+        st.phase='wait';
+        dbg('hf calibrated noise='+noise.toFixed(4)+' thr='+st.thr.toFixed(4));
+      }
+    }else if(st.phase==='wait'){
+      st.above=level>st.thr?st.above+1:0;
+      if(st.above>=3){st.phase='speech';st.speechStart=now-90;st.lastVoice=now;dbg('hf speech start');}
+      else if(now-st.recStart>HF_IDLE_RESTART_MS){
+        var old=hfRec;old.__drop=true;try{old.stop();}catch(e){}
+        hfRec=hfNewRec();st.recStart=now;
+        if(!hfRec){hfPause('Не удалось начать запись. Введите ответ текстом (выключите «Без кнопки»).');}
+      }
+    }else if(st.phase==='speech'){
+      if(level>st.thr)st.lastVoice=now;
+      var tooLong=now-st.speechStart>=HF_MAX_SPEECH_MS;
+      if(tooLong||now-st.lastVoice>=HF_SILENCE_MS){
+        clearInterval(hfTick);hfTick=null;
+        var dur=st.lastVoice-st.speechStart;
+        if(dur<HF_MIN_SPEECH_MS){dbg('hf too short '+dur);hfListen();return;}
+        dbg('hf speech end dur='+dur);
+        var r=hfRec;hfRec=null;
+        hfSetState('think','Думаю…');
+        try{r.stop();}catch(e){hfPause('Ошибка записи.');}
+      }
+    }
+  },30);
+}
+function hfPause(msg){
+  hfDropRec();
+  if(hfAbort){try{hfAbort.abort();}catch(e){}hfAbort=null;}
+  hfPaused=true;
+  hfSetState('pause',msg||'Нажмите, чтобы продолжить');
+}
+function hfTranscribe(blob,mime,ep){
+  if(!hfActive||ep!==hfEpoch)return;
+  if(!blob.size){hfPause('Пустая запись — нажмите, чтобы продолжить');return;}
+  hfSetState('think','Думаю…');
+  var form=new FormData();
+  form.append('file',blob,'speech.'+extForMime(mime));
+  form.append('model','whisper-1');
+  form.append('language','en');
+  hfAbort=(typeof AbortController!=='undefined')?new AbortController():null;
+  apiFetch('/api/stt',{method:'POST',body:form,signal:hfAbort?hfAbort.signal:undefined}).then(function(res){
+    if(ep!==hfEpoch)return null;
+    if(res.status===402){hfPause(LIMIT_MSG);return null;}
+    if(res.status===429){return res.json().catch(function(){return {};}).then(function(j){hfPause((j&&j.error==='busy'?BUSY_MSG:RATE_MSG)+' — нажмите, чтобы продолжить');return null;});}
+    if(res.status===502){hfPause(DOWN_MSG+' — нажмите, чтобы продолжить');return null;}
+    if(!res.ok){hfPause('Не удалось распознать речь — нажмите, чтобы продолжить');return null;}
+    return res.json();
+  }).then(function(data){
+    if(!data||ep!==hfEpoch||!hfActive)return;
+    var text=(data.text||'').trim();
+    if(hfIsJunk(text)){
+      hfEmpty++;
+      if(hfEmpty>=HF_MAX_EMPTY){hfPause('Не слышу вас — нажмите, чтобы продолжить');}
+      else hfListen();
+      return;
+    }
+    hfEmpty=0;
+    if(chatBusy)return;
+    hfTurns++;
+    chatSend(text);
+  }).catch(function(e){
+    if(ep!==hfEpoch||!hfActive)return;
+    hfPause('Нет сети или сервер не отвечает — нажмите, чтобы продолжить');
+  });
+}
+function hfOpenMic(onReady){
+  /* вызывать из нажатия: AudioContext и getUserMedia — требование iOS Safari */
+  if(typeof MediaRecorder==='undefined'||!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
+    hfSetState('pause','Запись звука не поддерживается в этом браузере. Выключите «Без кнопки» и вводите текстом.');
+    return;
+  }
+  hfStarting=true;hfMainBtn.disabled=true;
+  var myStop=hfStopCount;
+  var AC=window.AudioContext||window.webkitAudioContext;
+  hfCloseAudio();
+  try{hfCtx=new AC();if(hfCtx.state==='suspended')hfCtx.resume();}catch(e){hfCtx=null;}
+  var ctx=hfCtx;
+  hfMime=pickMimeType();
+  hfSetState('wait','Включаю микрофон…');
+  navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true},video:false}).then(function(stream){
+    hfStarting=false;hfMainBtn.disabled=false;
+    function drop(){stream.getTracks().forEach(function(t){t.stop();});if(ctx&&ctx===hfCtx)hfCloseAudio();else if(ctx){try{ctx.close();}catch(e){}}}
+    if(myStop!==hfStopCount||currentScreen!=='scrChat'||!hfToggle.checked||hfStream){drop();return;}
+    hfStream=stream;
+    try{
+      var src=hfCtx.createMediaStreamSource(stream);
+      hfAnalyser=hfCtx.createAnalyser();hfAnalyser.fftSize=2048;
+      src.connect(hfAnalyser);
+      hfData=new Uint8Array(hfAnalyser.fftSize);
+    }catch(e){hfStream=null;drop();hfSetState('pause','Не удалось включить микрофон.');return;}
+    onReady();
+  }).catch(function(){
+    hfStarting=false;hfMainBtn.disabled=false;
+    if(myStop!==hfStopCount)return;
+    hfCloseAudio();
+    hfSetState(hfActive?'pause':'pause','Нет доступа к микрофону. Разрешите доступ и нажмите кнопку ещё раз.');
+  });
+}
+function hfBegin(){
+  if(hfActive||hfStarting)return;
+  hfOpenMic(function(){
+    hfActive=true;hfPaused=false;hfEmpty=0;hfEpoch++;hfTouch();
+    hfNext();
+  });
+}
+function hfSuspend(){ /* вкладка скрыта / закрывается: пауза и освобождение микрофона */
+  if(!hfActive)return;
+  hfPause('Пауза — нажмите, чтобы продолжить');
+  if(hfStream){hfStream.getTracks().forEach(function(t){t.stop();});hfStream=null;}
+  hfCloseAudio();
+}
+document.addEventListener('visibilitychange',function(){if(document.hidden)hfSuspend();});
+window.addEventListener('pagehide',hfSuspend);
+function hfCloseAudio(){
+  if(hfCtx){try{hfCtx.close();}catch(e){}hfCtx=null;}
+  hfAnalyser=null;hfData=null;
+}
+function hfStop(){
+  var was=hfActive;
+  hfStopCount++;hfStarting=false;hfMainBtn.disabled=false;
+  hfActive=false;hfPaused=false;hfEpoch++;
+  hfDropRec();
+  if(hfAbort){try{hfAbort.abort();}catch(e){}hfAbort=null;}
+  if(was){
+    if(chatAbort){try{chatAbort.abort();}catch(e){}}
+    stopSpeech();
+    avaSpeaking=false;
+  }
+  if(hfStream){hfStream.getTracks().forEach(function(t){t.stop();});hfStream=null;}
+  hfCloseAudio();
+  hfSetState('','');
+}
+hfMainBtn.addEventListener('click',function(){
+  if(!hfActive){hfBegin();return;}
+  if(hfStarting)return;
+  if(hfPaused){
+    hfEmpty=0;hfTouch();
+    if(!hfStream){hfOpenMic(function(){hfPaused=false;hfNext();});return;}
+    hfPaused=false;hfNext();
+  }
+});
+hfStopBtn.addEventListener('click',hfStop);
 
 /* ---- Menu + Start ---- */
 document.getElementById('menuLessons').addEventListener('click',openLessonList);

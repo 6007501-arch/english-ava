@@ -67,10 +67,10 @@ function reserve(res, login, est) {
   const u = own(users, login) ? users[login] : null;
   if (!u || typeof u.limitUsd !== 'number') return 0; // без лимита — не резервируем
   const set = reserved.get(login) || new Set();
-  if (set.size >= 2) { send(res, 429, { error: 'busy' }); return 429; }
   let sum = 0; for (const x of set) sum += x.est;
   const spent = spentOf(login);
   if (spent + sum + est > u.limitUsd) { send(res, 402, { error: 'limit', spent, limit: u.limitUsd }); return 402; }
+  if (set.size >= 2) { send(res, 429, { error: 'busy' }); return 429; }
   const item = { est, t: Date.now(), login };
   set.add(item); reserved.set(login, set);
   res.resv = item;
@@ -290,6 +290,15 @@ async function handleLogin(req, res, ctx) {
   return 200;
 }
 
+// чтение тела ответа провайдера; при обрыве клиентом списываем оценку, как при обрыве на fetch
+async function providerText(r, res, service, est) {
+  try { return await r.text(); } catch (e) {
+    if (res.ac.signal.aborted || (e && e.name === 'TimeoutError')) addUsage(res, res.acct, service, est, true);
+    send(res, 502, { error: 'upstream' });
+    return null;
+  }
+}
+
 async function proxyClaude(req, res, sess) {
   let body;
   try { body = JSON.parse((await readBody(req, 200 * 1024)).toString('utf8')); } catch (e) {
@@ -324,7 +333,8 @@ async function proxyClaude(req, res, sess) {
     if (res.ac.signal.aborted) addUsage(res, res.acct, 'claude', est, true); // клиент оборвал: списываем оценку
     return send(res, 502, { error: 'upstream' }), 502;
   }
-  const txt = await r.text();
+  const txt = await providerText(r, res, 'claude', est);
+  if (txt === null) return 502;
   if (r.ok) { try { addUsage(res, res.acct, 'claude', claudeCost(out.model, JSON.parse(txt).usage)); } catch (e) {} }
   return providerReply(res, r, txt, 'anthropic');
 }
@@ -368,7 +378,8 @@ async function proxyStt(req, res) {
     if (res.ac.signal.aborted) addUsage(res, res.acct, 'stt', est, true); // клиент оборвал: списываем оценку
     return send(res, 502, { error: 'upstream' }), 502;
   }
-  const txt = await r.text();
+  const txt = await providerText(r, res, 'stt', est);
+  if (txt === null) return 502;
   if (r.ok) {
     let secs = null;
     try { const j = JSON.parse(txt); if (j.usage && Number.isFinite(j.usage.seconds)) secs = j.usage.seconds; } catch (e) {}
@@ -420,7 +431,10 @@ async function proxyTts(req, res, voiceId) {
   try {
     for await (const chunk of r.body) {
       if (res.destroyed) break;
-      if (!res.write(chunk)) await new Promise((ok) => { res.once('drain', ok); res.once('close', ok); });
+      if (!res.write(chunk)) await new Promise((ok) => {
+        const done = () => { res.removeListener('drain', done); res.removeListener('close', done); ok(); };
+        res.once('drain', done); res.once('close', done);
+      });
     }
   } catch (e) { /* обрыв */ }
   if (res.destroyed) res.ac.abort();
