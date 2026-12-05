@@ -54,8 +54,9 @@ sudo -u ailang -H env ENV_FILE=/opt/ailang/.env node /opt/ailang/app/server/user
 sudo -u ailang -H pm2 delete ailang && sudo -u ailang -H pm2 save
 rm /etc/nginx/sites-enabled/ailang
 nginx -t && systemctl reload nginx
+certbot delete --cert-name ailang.beautiful-rest.com
 ```
-Вернуть прошлую версию кода: `git checkout <коммит> && ./deploy.sh` (на дев-машине), затем `git checkout main`.
+Вернуть прошлую версию приложения (deploy.sh оставить текущим): `git checkout <коммит> -- english_ava.html index.html login.html sw.js manifest.json server/ && ./deploy.sh`, затем `git checkout HEAD -- .` чтобы вернуть рабочую копию.
 
 ## Заметки
 - Данные (пользователи, сессии) — `/opt/ailang/data`, при выкладке не трогаются.
