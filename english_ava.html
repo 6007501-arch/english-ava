@@ -97,6 +97,7 @@ input:disabled{opacity:.5}
 <select id="elevenVoice">
 <option value="browser">Бесплатный голос (браузера)</option>
 <option value="EXAVITQu4vr4xnSDxMaL">Sarah</option>
+<option value="EXAVITQu4vr4xnSDxMaL:flash">Sarah — быстрая (дешевле)</option>
 <option value="FGY2WhTYpPnrIDTdsKH5">Laura</option>
 <option value="cgSgspJ2msm6clMCkdW9">Jessica</option>
 <option value="hpp4J3VqNfWAUOO0d1Us">Bella</option>
@@ -435,6 +436,8 @@ var elevenCache={};
 var elevenListenersBound=false;
 var SILENT_MP3='data:audio/mpeg;base64,SUQzBAAAAAAAIlRTU0UAAAAOAAADTGF2ZjYxLjcuMTAzAAAAAAAAAAAAAAD/+0DAAAAAAAAAAAAAAAAAAAAAAABJbmZvAAAADwAAAAMAAAHuAJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlMrKysrKysrKysrKysrKysrKysrKysrKysrKysrKysrKyv///////////////////////////////////////////wAAAABMYXZjNjEuMTkAAAAAAAAAAAAAAAAkAqMAAAAAAAAB7idaP3AAAAAAAP/7EMQAA8AAAaQAAAAgAAA0gAAABExBTUUzLjEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//sQxCmDwAABpAAAACAAADSAAAAEVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVX/+xDEUwPAAAGkAAAAIAAANIAAAARVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVQ==';
 function getElevenVoice(){var v=(localStorage.getItem(ELEVEN_VOICE_LS)||'').trim();return (!v||v==='browser')?DEFAULT_ELEVEN_VOICE:v;}
+function getElevenVoiceId(){return getElevenVoice().split(':')[0];}
+function getElevenModel(){return /:flash$/.test(getElevenVoice())?'eleven_flash_v2_5':'eleven_multilingual_v2';}
 function useBrowserVoice(){
   // бесплатный голос по умолчанию для всех; ElevenLabs — только по ручному выбору или defaultVoice='eleven'
   if(localStorage.getItem(VOICE_CHOSEN_LS)==='1')return localStorage.getItem(ELEVEN_VOICE_LS)==='browser';
@@ -512,7 +515,7 @@ function elevenErrorMessage(status,txt){
   return msg;
 }
 function speakElevenLabs(t){
-  var voiceId=getElevenVoice();
+  var voiceId=getElevenVoiceId();
   var speed=getElevenSpeed();
   var gen=speechEpoch;
   dbg('ElevenLabs request start voice='+voiceId+' speed='+speed+' chars='+t.length);
@@ -524,7 +527,7 @@ function speakElevenLabs(t){
     },
     body:JSON.stringify({
       text:t,
-      model_id:'eleven_multilingual_v2',
+      model_id:getElevenModel(),
       voice_settings:{stability:0.5,similarity_boost:0.75,style:0.0,use_speaker_boost:true,speed:speed}
     })
   }).then(function(res){

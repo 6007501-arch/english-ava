@@ -389,10 +389,12 @@ async function proxyTts(req, res, voiceId) {
     return send(res, 400, { error: 'bad_request' }), 400;
   }
   const out = { text: body.text };
-  if (typeof body.model_id === 'string' && /^[A-Za-z0-9_\-]{1,60}$/.test(body.model_id)) out.model_id = body.model_id;
+  // Только две модели; flash стоит вдвое дешевле (0.5 кредита за символ).
+  const TTS_MODELS = { eleven_multilingual_v2: 1, eleven_flash_v2_5: 0.5 };
+  out.model_id = Object.prototype.hasOwnProperty.call(TTS_MODELS, body.model_id) ? body.model_id : 'eleven_multilingual_v2';
   if (body.voice_settings && typeof body.voice_settings === 'object') out.voice_settings = body.voice_settings;
   if (!CFG.ELEVENLABS_API_KEY) return send(res, 503, { error: 'not_configured' }), 503;
-  const est = out.text.length / 1000 * CFG.PRICE_TTS_PER_1K_CHARS;
+  const est = out.text.length / 1000 * CFG.PRICE_TTS_PER_1K_CHARS * TTS_MODELS[out.model_id];
   const rc = reserve(res, res.acct, est);
   if (rc) return rc;
   let r;
