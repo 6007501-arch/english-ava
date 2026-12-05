@@ -43,6 +43,8 @@ a.back{display:block;text-align:center;color:#38bdf8;margin-bottom:12px;text-dec
 <input id="lim" type="text" inputmode="decimal" value="1" autocomplete="off">
 <label for="vc">Голос по умолчанию</label>
 <select id="vc" style="width:100%;padding:12px;border-radius:10px;border:1px solid #334155;background:#0f172a;color:#e2e8f0;font-size:16px"><option value="browser" selected>Бесплатный (браузера)</option><option value="eleven">ElevenLabs</option></select>
+<label for="crs">Курс</label>
+<select id="crs" style="width:100%;padding:12px;border-radius:10px;border:1px solid #334155;background:#0f172a;color:#e2e8f0;font-size:16px"></select>
 <button type="button" id="mk">Создать ссылку</button>
 <div style="font-size:13px;color:#94a3b8;margin-top:6px">Ссылка действует 7 дней и работает один раз.</div>
 <h2>Приглашения</h2>
@@ -57,6 +59,9 @@ function api(url,opts){opts=opts||{};opts.credentials='same-origin';
     return r;});}
 function post(url,body){return api(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body||{})});}
 function showMsg(t){var m=document.getElementById('msg');m.textContent=t;m.style.display=t?'block':'none';}
+var COURSES=[['en:ru','Английский (объяснения по-русски)'],['ru:en','Русский (объяснения English)'],['ru:zh','Русский (объяснения 中文)']];
+function courseOpts(cur){return COURSES.map(function(c){return '<option value="'+c[0]+'"'+(c[0]===cur?' selected':'')+'>'+c[1]+'</option>';}).join('');}
+document.getElementById('crs').innerHTML=courseOpts('en:ru');
 function fmt(ts){if(!ts)return '—';var d=new Date(ts);return d.toLocaleDateString('ru-RU')+' '+d.toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'});}
 var me='';
 function showLink(title,url){
@@ -84,6 +89,7 @@ function loadUsers(){
         +'<div style="margin-top:6px">Потрачено $'+esc((u.spentUsd||0).toFixed(2))+' из '+(u.limitUsd===null?'без лимита':'$'+esc(u.limitUsd.toFixed(2)))+' <small style="display:inline">(лимит на весь срок; за месяц $'+esc((u.spentMonthUsd||0).toFixed(2))+')</small></div>'
         +'<div style="margin-top:6px">Голос по умолчанию: <select data-voice="'+esc(u.login)+'" style="padding:8px;border-radius:8px;background:#1e293b;color:#e2e8f0;border:1px solid #334155;font-size:15px">'
         +'<option value=""'+(u.defaultVoice?'':' selected')+'>не задан</option><option value="eleven"'+(u.defaultVoice==='eleven'?' selected':'')+'>ElevenLabs</option><option value="browser"'+(u.defaultVoice==='browser'?' selected':'')+'>Бесплатный</option></select></div>'
+        +'<div style="margin-top:6px">Курс: <select data-course="'+esc(u.login)+'" style="padding:8px;border-radius:8px;background:#1e293b;color:#e2e8f0;border:1px solid #334155;font-size:15px;max-width:100%">'+courseOpts((u.learnLang||'en')+':'+(u.explainLang||'ru'))+'</select></div>'
         +'<div class="btns"><button type="button" data-act="limit" data-l="'+esc(u.login)+'" data-cur="'+(u.limitUsd===null?'':esc(u.limitUsd))+'">Изменить лимит</button>'
         +(u.login===me?'<small>это вы</small>':'<button type="button" data-act="'+(u.disabled?'enable':'disable')+'" data-l="'+esc(u.login)+'">'+(u.disabled?'Включить':'Отключить')+'</button>'
         +'<button type="button" data-act="reset" data-l="'+esc(u.login)+'">Сбросить пароль</button>')+'</div></div>';
@@ -97,7 +103,8 @@ function loadInvites(){
   return api('/api/admin/invites').then(function(r){return r.json();}).then(function(j){
     var h='';
     j.invites.forEach(function(i){
-      var lm=i.limitUsd===null?' · без лимита':' · лимит $'+esc(i.limitUsd.toFixed(2));
+      var cl=(i.learnLang||'en')==='ru'?' · курс: русский ('+esc(i.explainLang)+')':'';
+      var lm=cl+(i.limitUsd===null?' · без лимита':' · лимит $'+esc(i.limitUsd.toFixed(2)));
       var st=(i.status==='used'?'использовано: '+esc(i.usedBy):(i.status==='expired'?'истекло':'активно до '+esc(fmt(i.expires))))+(i.resetFor?'':lm);
       h+='<div class="item"><b>'+(i.resetFor?'Сброс пароля: '+esc(i.resetFor):esc(i.note||'без заметки'))+'</b><small>'+st+'</small>'
         +'<div class="btns"><button type="button" data-del="'+esc(i.id)+'">'+(i.status==='active'?'Отозвать':'Удалить')+'</button></div></div>';
@@ -128,6 +135,8 @@ document.getElementById('users').addEventListener('click',function(e){
   }).catch(function(){});
 });
 document.getElementById('users').addEventListener('change',function(e){
+  var cs=e.target.closest('select[data-course]');
+  if(cs){var pr=cs.value.split(':');post('/api/admin/users/'+encodeURIComponent(cs.getAttribute('data-course'))+'/course',{learnLang:pr[0],explainLang:pr[1]}).then(loadUsers).catch(function(){});return;}
   var sel=e.target.closest('select[data-voice]');if(!sel)return;
   post('/api/admin/users/'+encodeURIComponent(sel.getAttribute('data-voice'))+'/voice',{defaultVoice:sel.value||null}).then(loadUsers).catch(function(){});
 });
@@ -139,7 +148,7 @@ document.getElementById('mk').addEventListener('click',function(){
   showMsg('');
   var lv=document.getElementById('lim').value.trim().replace(',','.'),lim=lv===''?null:Number(lv);
   if(lim!==null&&(!isFinite(lim)||lim<0)){showMsg('Лимит: число, например 1');return;}
-  post('/api/admin/invites',{days:7,note:document.getElementById('note').value,limitUsd:lim,defaultVoice:document.getElementById('vc').value}).then(function(r){return r.json();}).then(function(j){
+  post('/api/admin/invites',{days:7,note:document.getElementById('note').value,limitUsd:lim,defaultVoice:document.getElementById('vc').value,learnLang:document.getElementById('crs').value.split(':')[0],explainLang:document.getElementById('crs').value.split(':')[1]}).then(function(r){return r.json();}).then(function(j){
     if(j.url){showLink('Приглашение в AI Lang (7 дней, один раз)',j.url);document.getElementById('note').value='';}
     else showMsg('Не получилось создать ссылку');
     return loadInvites();

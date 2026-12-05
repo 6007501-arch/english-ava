@@ -26,6 +26,11 @@ const STATIC = {
   'ava_avatar.jpg': 'image/jpeg',
 };
 const VOICES = new Set(['browser', 'eleven']);
+const LEARN = new Set(['en', 'ru']);
+const EXPLAIN = new Set(['ru', 'en', 'zh']);
+const COURSE_PAIRS = new Set(['en:ru', 'ru:en', 'ru:zh']);
+const courseOk = (l, e) => COURSE_PAIRS.has(l + ':' + e);
+const courseOf = (u) => ({ learnLang: LEARN.has(u.learnLang) ? u.learnLang : 'en', explainLang: EXPLAIN.has(u.explainLang) ? u.explainLang : 'ru' });
 const MODELS = new Set(['claude-sonnet-5-5', 'claude-haiku-5-5']);
 
 const sha256 = (s) => crypto.createHash('sha256').update(s).digest('hex');
@@ -371,7 +376,9 @@ async function proxySummarize(req, res, login, conv0Id) {
   if (tr.length > 40000) tr = tr.slice(tr.length - 40000);
   const out = {
     model: 'claude-haiku-5-5', max_tokens: 400,
-    system: 'You summarize a conversation between Ava (an English teacher) and a Russian-speaking Pre-Intermediate student. Write 5-8 short lines in English: what they talked about, facts about the student (name, job, family, interests), and the student\'s typical mistakes. No markdown. Plain text only.',
+    system: c0.lang === 'ru'
+      ? 'You summarize a conversation between Ava (a Russian teacher) and a beginner (A0-A1) student; Ava\'s lines may be JSON, use only the "ru" and "translation" fields. Write 5-8 short lines in English: what they talked about, facts about the student (name, job, family, interests), words and phrases already learned, and the student\'s typical mistakes. No markdown. Plain text only.'
+      : 'You summarize a conversation between Ava (an English teacher) and a Russian-speaking Pre-Intermediate student. Write 5-8 short lines in English: what they talked about, facts about the student (name, job, family, interests), and the student\'s typical mistakes. No markdown. Plain text only.',
     messages: [{ role: 'user', content: (c0.summary ? 'Previous summary:\n' + c0.summary + '\n\nNew part of the conversation:\n' : 'Conversation:\n') + tr }],
   };
   const pr = PRICES[out.model];
@@ -413,7 +420,7 @@ async function handleConversations(req, res, login, pathname, m) {
     if (req.method === 'GET') {
       const map = convLoad(login);
       const list = Object.values(map).filter((c) => c.messages.length).sort((a, b) => b.updated - a.updated)
-        .map((c) => ({ id: c.id, title: c.title, topic: c.topic, updated: c.updated, count: c.messages.length }));
+        .map((c) => ({ id: c.id, title: c.title, topic: c.topic, updated: c.updated, count: c.messages.length, lang: c.lang === 'ru' ? 'ru' : 'en' }));
       return send(res, 200, { conversations: list }), 200;
     }
     if (req.method === 'POST') {
@@ -422,10 +429,11 @@ async function handleConversations(req, res, login, pathname, m) {
       const topic = typeof b.topic === 'string' ? b.topic.replace(/\s+/g, ' ').trim().slice(0, 100) : '';
       if (!rateOk(login)) return send(res, 429, { error: 'rate' }), 429;
       if (convTooBig(login, 1024)) return send(res, 409, { error: 'full' }), 409;
+      const lang = b.lang === 'ru' ? 'ru' : 'en';
       const now = Date.now();
       const map = convLoad(login);
       for (const k of Object.keys(map)) if (!map[k].messages.length && now - map[k].updated > 3600e3) delete map[k]; // брошенные пустые
-      const c = { id: crypto.randomBytes(8).toString('hex'), title: topic || 'Свободный разговор', topic, created: now, updated: now, messages: [], summary: '', summarizedUpTo: 0 };
+      const c = { id: crypto.randomBytes(8).toString('hex'), title: topic || (lang === 'ru' ? 'Free conversation' : 'Свободный разговор'), topic, lang, created: now, updated: now, messages: [], summary: '', summarizedUpTo: 0 };
       map[c.id] = c; convSave(login, map);
       return send(res, 200, c), 200;
     }
@@ -463,19 +471,21 @@ async function handleConversations(req, res, login, pathname, m) {
   return send(res, 404, { error: 'not_found' }), 404;
 }
 
-// multipart: ровно одно поле model, значение whisper-1
+// multipart: допустимы только части file, model, language (имя в кавычках); model — ровно одна, whisper-1; language — не более одной, en|ru
 function multipartModelOk(ct, body) {
   const bm = /boundary=(?:"([^"]+)"|([^;\s]+))/i.exec(ct);
   if (!bm) return false;
   const parts = body.toString('latin1').split('--' + (bm[1] || bm[2]));
-  let count = 0, ok = false;
+  let count = 0, ok = false, langs = 0, langOk = true;
   for (const p of parts) {
     const he = p.indexOf('\r\n\r\n');
     if (he < 0) continue;
     const nm = /^\s*content-disposition:[^\r\n]*;\s*name="([^"]*)"/im.exec(p.slice(0, he));
-    if (nm && nm[1] === 'model') { count++; ok = p.slice(he + 4).replace(/\r\n$/, '') === 'whisper-1'; }
+    if (!nm || !['file', 'model', 'language'].includes(nm[1])) return false;
+    if (nm[1] === 'model') { count++; ok = p.slice(he + 4).replace(/\r\n$/, '') === 'whisper-1'; }
+    if (nm[1] === 'language') { langs++; if (!LEARN.has(p.slice(he + 4).replace(/\r\n$/, ''))) langOk = false; }
   }
-  return count === 1 && ok;
+  return count === 1 && ok && langs <= 1 && langOk;
 }
 
 async function proxyStt(req, res) {
@@ -591,7 +601,7 @@ function findInvite(token) {
   if (!inv || inv.usedBy || inv.expires <= Date.now()) return null;
   return { invites, id, inv };
 }
-function newInvite(createdBy, days, note, resetFor, limitUsd, defaultVoice) {
+function newInvite(createdBy, days, note, resetFor, limitUsd, defaultVoice, course) {
   const token = crypto.randomBytes(32).toString('hex');
   const invites = getInvites();
   const now = Date.now();
@@ -599,6 +609,7 @@ function newInvite(createdBy, days, note, resetFor, limitUsd, defaultVoice) {
   if (resetFor) rec.resetFor = resetFor;
   if (typeof limitUsd === 'number') rec.limitUsd = limitUsd;
   if (VOICES.has(defaultVoice)) rec.defaultVoice = defaultVoice;
+  if (course) { rec.learnLang = course.learnLang; rec.explainLang = course.explainLang; }
   invites[sha256(token)] = rec;
   saveInvites(invites);
   return token;
@@ -640,6 +651,8 @@ async function handleRegister(req, res, ctx) {
     users[login] = Object.assign(hashPassword(password), { created: new Date().toISOString(), disabled: false });
     if (typeof f.inv.limitUsd === 'number') users[login].limitUsd = f.inv.limitUsd;
     if (VOICES.has(f.inv.defaultVoice)) users[login].defaultVoice = f.inv.defaultVoice;
+    if (LEARN.has(f.inv.learnLang)) users[login].learnLang = f.inv.learnLang;
+    if (EXPLAIN.has(f.inv.explainLang)) users[login].explainLang = f.inv.explainLang;
   }
   saveUsers(users);
   f.inv.usedBy = login; f.inv.usedAt = Date.now();
@@ -671,7 +684,7 @@ function invitePublic(id, i) {
   const now = Date.now();
   return {
     id: id.slice(0, 16), note: i.note || '', created: i.created, expires: i.expires,
-    limitUsd: typeof i.limitUsd === 'number' ? i.limitUsd : null, defaultVoice: i.defaultVoice || null, createdBy: i.createdBy, resetFor: i.resetFor || null, usedBy: i.usedBy || null, usedAt: i.usedAt || null,
+    limitUsd: typeof i.limitUsd === 'number' ? i.limitUsd : null, defaultVoice: i.defaultVoice || null, learnLang: courseOf(i).learnLang, explainLang: courseOf(i).explainLang, createdBy: i.createdBy, resetFor: i.resetFor || null, usedBy: i.usedBy || null, usedAt: i.usedAt || null,
     status: i.usedBy ? 'used' : (i.expires <= now ? 'expired' : 'active'),
   };
 }
@@ -702,8 +715,15 @@ async function handleAdmin(req, res, sess, pathname) {
       if (!VOICES.has(b.defaultVoice)) return send(res, 400, { error: 'bad_voice' }), 400;
       defaultVoice = b.defaultVoice;
     }
-    const token = newInvite(sess.login, days, note, null, limitUsd, defaultVoice);
-    send(res, 200, { url: inviteUrl(req, token), days, limitUsd, defaultVoice });
+    let course = null;
+    if (b.learnLang !== undefined || b.explainLang !== undefined) {
+      const l = b.learnLang === undefined ? 'en' : b.learnLang;
+      const e = b.explainLang === undefined ? (l === 'ru' ? 'en' : 'ru') : b.explainLang;
+      if (!courseOk(l, e)) return send(res, 400, { error: 'bad_course' }), 400;
+      course = { learnLang: l, explainLang: e };
+    }
+    const token = newInvite(sess.login, days, note, null, limitUsd, defaultVoice, course);
+    send(res, 200, { url: inviteUrl(req, token), days, limitUsd, defaultVoice, learnLang: course ? course.learnLang : 'en', explainLang: course ? course.explainLang : 'ru' });
     return 200;
   }
   if (pathname === '/api/admin/invites' && m === 'GET') {
@@ -728,11 +748,12 @@ async function handleAdmin(req, res, sess, pathname) {
       login: l, admin: users[l].admin === true, disabled: !!users[l].disabled,
       created: users[l].created || null, lastSeen: users[l].lastSeen || null,
       spentUsd: spentOf(l), spentMonthUsd: spentMonth(l), defaultVoice: VOICES.has(users[l].defaultVoice) ? users[l].defaultVoice : null, limitUsd: typeof users[l].limitUsd === 'number' ? users[l].limitUsd : null,
+      learnLang: courseOf(users[l]).learnLang, explainLang: courseOf(users[l]).explainLang,
     }));
     send(res, 200, { users: list });
     return 200;
   }
-  mm = pathname.match(/^\/api\/admin\/users\/([^/]+)\/(limit|voice)$/);
+  mm = pathname.match(/^\/api\/admin\/users\/([^/]+)\/(limit|voice|course)$/);
   if (mm && m === 'POST') {
     let login;
     try { login = decodeURIComponent(mm[1]); } catch (e) { return send(res, 400, { error: 'bad_request' }), 400; }
@@ -740,6 +761,13 @@ async function handleAdmin(req, res, sess, pathname) {
     if (!b) return 400;
     const users = getUsers();
     if (!own(users, login)) return send(res, 404, { error: 'not_found' }), 404;
+    if (mm[2] === 'course') {
+      if (!courseOk(b.learnLang, b.explainLang)) return send(res, 400, { error: 'bad_course' }), 400;
+      users[login].learnLang = b.learnLang; users[login].explainLang = b.explainLang;
+      saveUsers(users);
+      send(res, 200, { ok: true, learnLang: b.learnLang, explainLang: b.explainLang });
+      return 200;
+    }
     if (mm[2] === 'voice') {
       if (b.defaultVoice === null) delete users[login].defaultVoice;
       else if (VOICES.has(b.defaultVoice)) users[login].defaultVoice = b.defaultVoice;
@@ -804,7 +832,7 @@ function serveStatic(req, res, pathname) {
   return 200;
 }
 
-const JSON_ROUTES_RE = /^\/api\/(admin\/users\/[^/]+\/(limit|voice)|conversations(\/[^/]+\/(messages|summarize))?)$/;
+const JSON_ROUTES_RE = /^\/api\/(admin\/users\/[^/]+\/(limit|voice|course)|conversations(\/[^/]+\/(messages|summarize))?)$/;
 const JSON_ROUTES = new Set(['/api/login', '/api/register', '/api/register/check', '/api/password', '/api/claude', '/api/admin/invites']);
 // CSRF: Origin (если есть) должен совпадать; JSON-ручки требуют application/json
 function guardWrite(req, res, pathname) {
@@ -843,7 +871,7 @@ const server = http.createServer(async (req, res) => {
     const sess = currentSession(req);
     if (!sess) { status = 401; send(res, 401, { error: 'auth' }); return; }
     login = sess.login;
-    if (pathname === '/api/me' && req.method === 'GET') { status = 200; { const uu = getUsers()[login]; send(res, 200, { login, admin: sess.admin, spentUsd: spentOf(login), limitUsd: typeof uu.limitUsd === 'number' ? uu.limitUsd : null, defaultVoice: VOICES.has(uu.defaultVoice) ? uu.defaultVoice : null }); } return; }
+    if (pathname === '/api/me' && req.method === 'GET') { status = 200; { const uu = getUsers()[login]; send(res, 200, { login, admin: sess.admin, spentUsd: spentOf(login), limitUsd: typeof uu.limitUsd === 'number' ? uu.limitUsd : null, defaultVoice: VOICES.has(uu.defaultVoice) ? uu.defaultVoice : null, learnLang: courseOf(uu).learnLang, explainLang: courseOf(uu).explainLang }); } return; }
     if (pathname === '/api/password' && req.method === 'POST') { status = await handlePassword(req, res, sess); return; }
     if (pathname.startsWith('/api/admin/')) { status = await handleAdmin(req, res, sess, pathname); return; }
     if (pathname === '/api/logout' && req.method === 'POST') {

@@ -103,6 +103,16 @@ input:disabled{opacity:.5}
 #hfState.pause{color:#fca5a5}
 #hfMain{width:100%;padding:16px;border-radius:12px;border:none;background:#38bdf8;color:#0f172a;font-size:18px;font-weight:700;cursor:pointer;margin-bottom:8px}
 #hfStop{display:none;width:100%;padding:20px;border-radius:12px;border:none;background:#ef4444;color:#fff;font-size:22px;font-weight:700;cursor:pointer}
+#ruToggles{display:none;margin:0 0 8px}
+#ruToggles label{display:flex;align-items:center;gap:8px;font-size:13px;color:#cbd5e1;margin:0 0 6px;cursor:pointer}
+#ruToggles input{flex:none;width:18px;height:18px;padding:0}
+#noRuVoice{display:none;margin:0 0 8px}
+.rtext{font-size:18px;font-weight:500;line-height:1.4}
+.rtl{color:#7dd3fc;font-style:italic;font-size:14px;margin-top:4px}
+.rtr{color:#94a3b8;font-size:13px;margin-top:4px}
+body.hide-tl .rtl{display:none}
+body.hide-tr .rtr{display:none}
+.bubble button.rsay{margin:6px 0 0;padding:4px 10px;background:#334155;color:#e2e8f0;font-size:13px}
 </style>
 </head>
 <body>
@@ -208,6 +218,8 @@ input:disabled{opacity:.5}
 
 <div id="scrChat" class="screen">
 <div class="h2" id="chatTitle"></div>
+<div id="ruToggles"><label><input type="checkbox" id="tglTl" checked><span id="tglTlL"></span></label><label><input type="checkbox" id="tglTr" checked><span id="tglTrL"></span></label></div>
+<div id="noRuVoice" class="privacy"></div>
 <div id="chatLog"></div>
 <div id="chatLoading">Ava печатает<span>.</span><span>.</span><span>.</span></div>
 <label id="hfToggleRow"><input type="checkbox" id="hfToggle"> Без кнопки (слушает сам)</label>
@@ -286,6 +298,196 @@ var questions=[
 {q:"What do you like to do in your free time?",a:/i like|i love/i,tip:"Say: I like playing tennis."}
 ];
 
+
+/* ===== Курс: что изучаем (learn: en|ru) и язык объяснений (explain: ru|en|zh) ===== */
+var COURSE_LS='englishAva.course';
+var COURSE={learn:'en',explain:'ru'};
+try{var _c=(localStorage.getItem(COURSE_LS)||'').split(':');if((_c[0]==='ru')&&/^(ru|en|zh)$/.test(_c[1]||''))COURSE={learn:'ru',explain:_c[1]};}catch(e){}
+function isRu(){return COURSE.learn==='ru';}
+/* Строки интерфейса курса русского (для изучающих русский). zh — дополнительная подпись для explain=zh. */
+var I18N={
+  sub:{en:'Russian practice · beginner (A0–A1) · free talk'},
+  showTl:{en:'Show transliteration',zh:'显示拉丁字母转写'},
+  showTr:{en:'Show translation',zh:'显示翻译'},
+  topicOwn:{en:'Own topic (write it in English or Russian):',zh:'自选话题'},
+  topicPh:{en:'e.g. football / my family'},
+  chatPh:{en:'Write in Russian or in your language, or tap the mic...'},
+  say:{en:'Listen again'},
+  noRuVoice:{en:'No Russian voice found on this device. Windows: Settings → Time & language → Speech → Add voices → Russian. Android and iOS usually have one (Settings → Text-to-speech / Spoken Content → Russian). Or choose an ElevenLabs voice in ⚙ Settings.'},
+  noRuVoiceShort:{en:'No Russian voice on this device. Windows: Settings → Time & language → Speech → Add voices → Russian (Android/iOS usually have one).'},
+  translate:{en:'Translate'},
+  translating:{en:'Translating...'},
+  error:{en:'Error'},
+  added:{en:'(added to list)'},
+  del:{en:'Delete'},
+  delAsk:{en:'Delete conversation'},
+  cont:{en:'Continue'},
+  msgs:{en:'messages'},
+  free:{en:'Free conversation',zh:'自由对话'}
+};
+function T(k){var o=I18N[k]||{en:k};return o.en+((COURSE.explain==='zh'&&o.zh)?' · '+o.zh:'');}
+var RU_TOPICS=[
+  {key:'Greetings',ru:'Приветствие',zh:'问候',scn:'Greetings: hello, good morning/evening, how are you, goodbye. Start with "Привет!" or "Здравствуйте!".'},
+  {key:'Introducing yourself',ru:'Знакомство',zh:'自我介绍',scn:'Introducing yourself: name (Меня зовут...), country (Я из...), job, languages, nice to meet you (Очень приятно).'},
+  {key:'At the café',ru:'В кафе',zh:'在咖啡馆',scn:'At the café: you are the waiter; the student orders coffee, tea, cake; prices; please/thank you (Можно... / Спасибо / Пожалуйста).'}
+];
+function ruTopicByKey(k){for(var i=0;i<RU_TOPICS.length;i++)if(RU_TOPICS[i].key===k)return RU_TOPICS[i];return null;}
+/* русские строки приложения -> английский (подстановка подстрок, длинные первыми) */
+var RU_MAP=[
+['Чтобы установить приложение, нажмите кнопку «Поделиться», затем «На экран «Домой»».','To install the app, tap Share, then Add to Home Screen.'],
+['Голос и текст ответов передаются сервисам OpenAI (распознавание), ElevenLabs (озвучка) и Anthropic (Claude) через сервер AI Lang.','Your voice and the replies are sent to OpenAI (speech recognition), ElevenLabs (voice) and Anthropic (Claude) through the AI Lang server.'],
+['Лимит пробного доступа исчерпан. Напишите Антону, чтобы продлить.','Your trial limit is used up. Please contact the administrator to extend it.'],
+['Нет сети или Claude не отвечает. Проверьте подключение и попробуйте ещё раз.','No network, or the AI is not responding. Check your connection and try again.'],
+['Нет доступа к микрофону. Разрешите доступ и нажмите кнопку ещё раз.','No microphone access. Allow access and tap the button again.'],
+['Нет доступа к микрофону. Разрешите доступ и попробуйте снова.','No microphone access. Allow access and try again.'],
+['Запись звука не поддерживается в этом браузере. Выключите «Без кнопки» и вводите текстом.','Audio recording is not supported in this browser. Turn off Hands-free and type instead.'],
+['Запись звука не поддерживается в этом браузере. Введите ответ текстом.','Audio recording is not supported in this browser. Type your answer.'],
+['Не удалось начать запись. Введите ответ текстом (выключите «Без кнопки»).','Could not start recording. Type your answer (turn off Hands-free).'],
+['Не удалось начать запись. Введите ответ текстом.','Could not start recording. Type your answer.'],
+['Речь не распознана. Попробуйте ещё раз или введите ответ текстом.','Speech not recognised. Try again or type your answer.'],
+['Нет сети или сервер не отвечает. Попробуйте ещё раз.','No network or the server is not responding. Try again.'],
+['Нет сети или сервер не отвечает','No network or the server is not responding'],
+['Разговор слишком длинный и больше не сохраняется. Начните новый.','This conversation is too long and is no longer saved. Start a new one.'],
+['Пароль изменён. Другие устройства придётся войти заново.','Password changed. Other devices will have to log in again.'],
+['Слишком много попыток, подождите 15 минут','Too many attempts, wait 15 minutes'],
+['Новый пароль (минимум 8 символов)','New password (at least 8 characters)'],
+['Новый пароль — не короче 8 символов','New password must be at least 8 characters'],
+['Не удалось остановить запись.','Could not stop recording.'],
+['Ошибка записи. Попробуйте ещё раз.','Recording error. Try again.'],
+['Пустая запись — нажмите, чтобы продолжить','Empty recording — tap to continue'],
+['Пустая запись. Попробуйте ещё раз.','Empty recording. Try again.'],
+['Запись… Нажмите ещё раз, чтобы остановить.','Recording… Tap again to stop.'],
+['Не удалось включить микрофон.','Could not turn on the microphone.'],
+['Продолжаем? Нажмите, чтобы продолжить','Keep going? Tap to continue'],
+['Пауза — нажмите, чтобы продолжить','Paused — tap to continue'],
+['Не слышу вас — нажмите, чтобы продолжить','Cannot hear you — tap to continue'],
+[' — нажмите, чтобы продолжить',' — tap to continue'],
+['Нажмите, чтобы продолжить','Tap to continue'],
+['Подождите пару секунд и повторите','Wait a couple of seconds and try again'],
+['Слишком много запросов, подождите минуту','Too many requests, wait a minute'],
+['Сервис временно недоступен','Service temporarily unavailable'],
+['Ошибка Claude (HTTP ','AI error (HTTP '],
+['Claude вернул пустой ответ. Попробуйте ещё раз.','The AI returned an empty reply. Try again.'],
+['Нужно войти заново.','Please log in again.'],
+['Не удалось распознать речь','Could not recognise speech'],
+['. Попробуйте ещё раз.','. Try again.'],
+['Не удалось удалить разговор.','Could not delete the conversation.'],
+['Не удалось открыть разговор.','Could not open the conversation.'],
+['Введите тему или выберите готовую.','Enter a topic or pick a ready one.'],
+['Свободный разговор (без темы)','Free conversation (no topic)'],
+['Своя тема — по-русски или по-английски:','Own topic (write it in English or Russian):'],
+['Или выберите готовую тему:','Or pick a ready topic:'],
+['Например: футбол / my job','e.g. football / my family'],
+['Бесплатный голос (браузера)','Free browser voice'],
+['быстрая (дешевле)','fast (cheaper)'],
+['Без кнопки (слушает сам)','Hands-free (listens by itself)'],
+['Начать разговор','Start talking'],
+['Включаю микрофон…','Turning on the microphone…'],
+['Распознаю речь…','Recognising speech…'],
+['Прошлые разговоры','Past conversations'],
+['Новый разговор','New conversation'],
+['Свободный разговор','Free conversation'],
+['Повторите новый пароль','Repeat new password'],
+['Старый пароль неверный','Old password is wrong'],
+['Старый пароль','Old password'],
+['Сохранить пароль','Save password'],
+['Сменить пароль','Change password'],
+['Пароли не совпадают','Passwords do not match'],
+['Не получилось, попробуйте ещё раз','Failed, please try again'],
+['Нет связи с сервером','No connection to the server'],
+['Скорость речи','Speech speed'],
+['Голос браузера','Browser voice'],
+['Вы вошли как: ','Signed in as: '],
+['Потрачено $','Spent $'],
+[' из $',' of $'],
+['Пользователи','Users'],
+['Назад в меню','Back to menu'],
+['Другая тема','Another topic'],
+['Ava печатает','Ava is typing'],
+['Ava говорит…','Ava is speaking…'],
+['Слушаю…','Listening…'],
+['Думаю…','Thinking…'],
+['Ошибка записи.','Recording error.'],
+['Остановлено.','Stopped.'],
+['Повторить','Retry'],
+['Стоп','Stop'],
+['Настройки','Settings'],
+['Закрыть','Close'],
+['Аккаунт','Account'],
+['Выйти','Log out'],
+['Голос','Voice'],
+['Начать / Start','Start'],
+['Начать','Start'],
+['Удалить','Delete'],
+['▶ Продолжить: ','▶ Continue: ']
+];
+RU_MAP.sort(function(a,b){return b[0].length-a[0].length;});
+var ZH_MAP={'Start':'开始','Free conversation':'自由对话','Settings':'设置','Back to menu':'返回菜单','Another topic':'换个话题','Voice':'声音','Hands-free (listens by itself)':'免按键(自动聆听)','Listening…':'正在听…','Thinking…':'思考中…','Retry':'重试'};
+function tr(s){
+  if(!isRu()||typeof s!=='string'||!/[\u0400-\u04FF]/.test(s))return s;
+  for(var i=0;i<RU_MAP.length;i++){if(s.indexOf(RU_MAP[i][0])!==-1)s=s.split(RU_MAP[i][0]).join(RU_MAP[i][1]);}
+  if(COURSE.explain==='zh'&&ZH_MAP[s])s=s+' · '+ZH_MAP[s];
+  return s;
+}
+function applyRuUi(){
+  document.documentElement.lang='en';
+  var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT,null),n,list=[];
+  while((n=w.nextNode())){if(/[\u0400-\u04FF]/.test(n.nodeValue)&&n.parentNode.nodeName!=='SCRIPT')list.push(n);}
+  list.forEach(function(x){x.nodeValue=tr(x.nodeValue.replace(/^\s+|\s+$/g,''));});
+  Array.prototype.forEach.call(document.querySelectorAll('[placeholder],[title],[aria-label]'),function(e){
+    ['placeholder','title','aria-label'].forEach(function(a){var v=e.getAttribute(a);if(v&&/[\u0400-\u04FF]/.test(v))e.setAttribute(a,tr(v));});
+  });
+  document.querySelector('.sub').textContent=T('sub');
+  document.getElementById('menuLessons').style.display='none';
+  document.getElementById('menuDict').style.display='none';
+  document.getElementById('customTopic').placeholder=T('topicPh');
+  document.querySelector('.topic-custom .ru').textContent=T('topicOwn');
+  document.getElementById('tglTlL').textContent=T('showTl');
+  document.getElementById('tglTrL').textContent=T('showTr');
+  document.getElementById('ruToggles').style.display='block';
+  document.getElementById('noRuVoice').textContent=T('noRuVoiceShort');
+  document.getElementById('startBtn').textContent=tr('Начать / Start');
+}
+function bindRuToggles(){
+  var a=document.getElementById('tglTl'),b=document.getElementById('tglTr');
+  function ap(){document.body.classList.toggle('hide-tl',!a.checked);document.body.classList.toggle('hide-tr',!b.checked);}
+  try{a.checked=localStorage.getItem('englishAva.showTl')!=='0';b.checked=localStorage.getItem('englishAva.showTr')!=='0';}catch(e){}
+  a.addEventListener('change',function(){try{localStorage.setItem('englishAva.showTl',a.checked?'1':'0');}catch(e){}ap();});
+  b.addEventListener('change',function(){try{localStorage.setItem('englishAva.showTr',b.checked?'1':'0');}catch(e){}ap();});
+  ap();
+}
+/* ответ Ava на русском курсе: JSON {ru, translit, translation, correction}; при сбое разбора — как текст */
+function parseRuReply(text){
+  var t=String(text||'').trim().replace(/^```(?:json)?\s*/i,'').replace(/\s*```$/,'');
+  var o=null,i=t.indexOf('{'),j=t.lastIndexOf('}');
+  if(i>=0&&j>i){try{o=JSON.parse(t.slice(i,j+1));}catch(e){o=null;}}
+  if(!o||typeof o!=='object'){
+    o={};
+    ['ru','translit','translation','correction'].forEach(function(k){
+      var m=new RegExp('"'+k+'"\\s*:\\s*"((?:[^"\\\\]|\\\\.)*)"').exec(t);
+      if(m){try{o[k]=JSON.parse('"'+m[1].replace(/\r?\n/g,'\\n')+'"');}catch(e){o[k]=m[1];}}
+    });
+  }
+  var ru=typeof o.ru==='string'?o.ru.trim():'';
+  if(!ru)return {ok:false,raw:text};
+  function f(k){return typeof o[k]==='string'?o[k].trim():'';}
+  return {ok:true,ru:ru,translit:f('translit'),translation:f('translation'),correction:f('correction')};
+}
+function ruChatPrompt(topic){
+  var L=COURSE.explain==='zh'?'Simplified Chinese (简体中文)':'English';
+  var tp=ruTopicByKey(topic);
+  var scn=tp?'Topic: '+tp.scn
+    :(topic?'Topic chosen by the student: "'+topic+'" (may be in English, Chinese or Russian). Keep the vocabulary very basic.'
+      :'No fixed topic: greet the student and ask a first simple question (name, how are you), then follow the student.');
+  return 'You are Ava, a friendly Russian teacher for a complete beginner (A0-A1). The student explains things in '+L+'. '+scn+'\n'
+   +'Reply with ONLY one JSON object, no markdown, no text outside it: {"ru":"","translit":"","translation":"","correction":""}\n'
+   +'- ru: your message in Russian, VERY simple: 1-2 short sentences, common words, present tense, spoken slowly; end with exactly ONE simple question. You start the conversation yourself.\n'
+   +'- translit: the same text in Latin letters (e.g. "Privet! Kak tebya zovut?"), word stress not needed.\n'
+   +'- translation: ru translated into '+L+'.\n'
+   +'- correction: "" if the student\'s last message was fine. If it has mistakes, or the student wrote in another language or in Latin letters, write in '+L+' (max 2 short sentences): the correct Russian + (translit) + a brief tip. Be kind. Cyrillic, translit and voice answers are all fine.';
+}
+var ruNoVoiceShown=false;
+
 var qEl=document.getElementById('question'),fb=document.getElementById('feedback'),inp=document.getElementById('answer'),btn=document.getElementById('send'),mic=document.getElementById('mic'),prog=document.getElementById('prog');
 var statusEl=document.getElementById('status');
 var settingsEl=document.getElementById('settings');
@@ -307,9 +509,18 @@ fetch('/api/me',{credentials:'same-origin'}).then(function(r){
   return r.json();
 }).then(function(me){
   if(!me)return;
-  document.getElementById('accName').textContent='Вы вошли как: '+me.login;
+  var nl=me.learnLang==='ru'?'ru':'en',ne=/^(ru|en|zh)$/.test(me.explainLang||'')?me.explainLang:'ru';
+  if(nl!==COURSE.learn||(nl==='ru'&&ne!==COURSE.explain)){
+    var val=nl==='ru'?'ru:'+ne:'en:ru',saved=false,guard=false;
+    try{localStorage.setItem(COURSE_LS,val);saved=localStorage.getItem(COURSE_LS)===val;}catch(e){}
+    try{guard=sessionStorage.getItem('englishAva.courseReload')===val;if(saved&&!guard)sessionStorage.setItem('englishAva.courseReload',val);}catch(e){guard=true;}
+    if(saved&&!guard){location.reload();return;}
+    COURSE={learn:nl,explain:nl==='ru'?ne:'ru'};
+    if(nl==='ru')applyRuUi();
+  }
+  document.getElementById('accName').textContent=tr('Вы вошли как: ')+me.login;
   if(me.admin)document.getElementById('adminRow').style.display='flex';
-  if(typeof me.limitUsd==='number')document.getElementById('accSpent').textContent='Потрачено $'+(me.spentUsd||0).toFixed(2)+' из $'+me.limitUsd.toFixed(2);
+  if(typeof me.limitUsd==='number')document.getElementById('accSpent').textContent=tr('Потрачено $'+(me.spentUsd||0).toFixed(2)+' из $'+me.limitUsd.toFixed(2));
   serverDefaultVoice=me.defaultVoice||null;
 }).catch(function(){});
 var LIMIT_MSG='Лимит пробного доступа исчерпан. Напишите Антону, чтобы продлить.';
@@ -403,13 +614,24 @@ try{
   dbg('voices init error: '+(e&&e.message?e.message:e));
 }
 var BROWSER_VOICE_LS='englishAva.browserVoice';
+function bvKey(){return BROWSER_VOICE_LS+(isRu()?'.ru':'');}
 function englishVoices(){
   var all=cachedVoices.length?cachedVoices:[];
   if(!all.length){try{all=window.speechSynthesis.getVoices()||[];}catch(e){all=[];}}
-  return all.filter(function(v){return /^en([-_]|$)/i.test(v.lang||'');});
+  var re=isRu()?/^ru([-_]|$)/i:/^en([-_]|$)/i;
+  return all.filter(function(v){return re.test(v.lang||'');});
 }
 function voiceScore(v){
   var n=v.name||'';
+  if(isRu()){
+    if(/Milena/i.test(n))return 100;
+    if(/Yuri/i.test(n))return 95;
+    if(/Natural/i.test(n))return 90;
+    if(/Google.*(Russian|русский)/i.test(n))return 85;
+    if(/Irina|Svetlana|Dmitry|Pavel|Katya/i.test(n))return 70;
+    if(/^ru[-_]RU$/i.test(v.lang||''))return 10;
+    return 5;
+  }
   if(/Microsoft (Aria|Jenny).*Online.*Natural/i.test(n))return 110;
   if(/Natural/i.test(n))return 80;
   if(/Siri/i.test(n))return 100;
@@ -427,7 +649,7 @@ function refreshBrowserVoiceSelect(){
   var sel=document.getElementById('browserVoice');
   if(!sel)return;
   var list=englishVoices();
-  var saved=localStorage.getItem(BROWSER_VOICE_LS)||'';
+  var saved=localStorage.getItem(bvKey())||'';
   var best=bestEnglishVoice(list);
   sel.innerHTML='';
   list.forEach(function(v){
@@ -439,11 +661,13 @@ function refreshBrowserVoiceSelect(){
   var cur=saved;
   if(!list.some(function(v){return (v.voiceURI||v.name)===cur;}))cur=best?(best.voiceURI||best.name):'';
   if(cur)sel.value=cur;
-  document.getElementById('browserVoiceHint').style.display=list.length?'none':'block';
+  var hint=document.getElementById('browserVoiceHint');
+  if(isRu())hint.textContent=T('noRuVoice');
+  hint.style.display=list.length?'none':'block';
 }
 function preferredVoice(){
   var ev=englishVoices();
-  var savedUri=localStorage.getItem(BROWSER_VOICE_LS)||'';
+  var savedUri=localStorage.getItem(bvKey())||'';
   var k;
   for(k=0;k<ev.length;k++){if((ev[k].voiceURI||ev[k].name)===savedUri)return ev[k];}
   var b=bestEnglishVoice(ev);
@@ -454,8 +678,8 @@ function preferredVoice(){
   }
   var n,fallback=null;
   for(n=0;n<voices.length;n++){
-    if(voices[n].lang==='en-US')return voices[n];
-    if(!fallback&&String(voices[n].lang||'').indexOf('en')===0)fallback=voices[n];
+    if(voices[n].lang===(isRu()?'ru-RU':'en-US'))return voices[n];
+    if(!fallback&&String(voices[n].lang||'').indexOf(isRu()?'ru':'en')===0)fallback=voices[n];
   }
   return fallback;
 }
@@ -468,14 +692,15 @@ function speakBrowser(t,reason){
       return;
     }
     var u=new SpeechSynthesisUtterance(t);
-    u.lang='en-US';
-    var rate=0.9*getElevenSpeed();
+    u.lang=isRu()?'ru-RU':'en-US';
+    var rate=(isRu()?0.8:0.9)*getElevenSpeed();
     if(rate<0.5)rate=0.5;
     if(rate>1.5)rate=1.5;
     u.rate=rate;
     u.volume=1;
     var voice=preferredVoice();
     if(voice)u.voice=voice;
+    else if(isRu()&&!ruNoVoiceShown){ruNoVoiceShown=true;document.getElementById('noRuVoice').style.display='block';}
     currentUtterance=u;
     attachUttLog(u,'speak');
     u.onend=function(){dbg('speak onend');if(currentUtterance===u)fireSpeakDone();};
@@ -644,6 +869,7 @@ function stopSpeech(){
   try{var s=window.speechSynthesis;if(s&&(s.speaking||s.pending))s.cancel();}catch(e){}
 }
 function setStatus(text,kind){
+  text=tr(text);
   if(!text){statusEl.className='';statusEl.textContent='';statusEl.style.display='none';return;}
   statusEl.className='show'+(kind?' '+kind:'');
   statusEl.textContent=text;
@@ -695,7 +921,7 @@ document.getElementById('pwToggle').addEventListener('click',function(){
 });
 document.getElementById('pwSave').addEventListener('click',function(){
   var m=document.getElementById('pwMsg'),o=document.getElementById('pwOld').value,n=document.getElementById('pwNew').value;
-  function say(t,ok){m.style.color=ok?'#bbf7d0':'#fde68a';m.textContent=t;}
+  function say(t,ok){m.style.color=ok?'#bbf7d0':'#fde68a';m.textContent=tr(t);}
   if(n.length<8){say('Новый пароль — не короче 8 символов');return;}
   if(n!==document.getElementById('pwNew2').value){say('Пароли не совпадают');return;}
   apiFetch('/api/password',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({old:o,new:n})}).then(function(r){
@@ -709,7 +935,7 @@ document.getElementById('logoutBtn').addEventListener('click',function(){
   fetch('/api/logout',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:'{}'}).catch(function(){}).then(toLogin);
 });
 document.getElementById('browserVoice').addEventListener('change',function(){
-  localStorage.setItem(BROWSER_VOICE_LS,this.value);
+  localStorage.setItem(bvKey(),this.value);
 });
 elevenVoiceSel.addEventListener('change',function(){
   localStorage.setItem(ELEVEN_VOICE_LS,elevenVoiceSel.value||DEFAULT_ELEVEN_VOICE);
@@ -872,7 +1098,7 @@ function transcribeBlob(blob,mime){
   var form=new FormData();
   form.append('file',blob,'speech.'+extForMime(mime));
   form.append('model','whisper-1');
-  form.append('language','en');
+  form.append('language',isRu()?'ru':'en');
   apiFetch('/api/stt',{
     method:'POST',
     body:form
@@ -983,7 +1209,7 @@ function onVoiceText(text){
 }
 
 /* ---- Claude ---- */
-function claudeError(code,message){return {code:code,message:message};}
+function claudeError(code,message){return {code:code,message:tr(message)};}
 function callClaude(system,messages,maxTokens,signal){
   return apiFetch('/api/claude',{
     signal:signal,
@@ -1351,6 +1577,16 @@ var chatLoading=document.getElementById('chatLoading');
 function renderTopics(){
   var box=document.getElementById('topicBtns');
   box.textContent='';
+  if(isRu()){
+    RU_TOPICS.forEach(function(t){
+      var b=document.createElement('button');
+      b.type='button';
+      b.textContent=t.key+' ('+t.ru+')'+(COURSE.explain==='zh'?' '+t.zh:'');
+      b.addEventListener('click',function(){startChat(t.key);});
+      box.appendChild(b);
+    });
+    return;
+  }
   TOPICS.forEach(function(t){
     var b=document.createElement('button');
     b.type='button';
@@ -1369,7 +1605,7 @@ function renderTopics(){
 }
 function openTopics(){
   showScreen('scrTopics');
-  document.getElementById('topicMsg').textContent='';
+  document.getElementById('topicMsg').textContent=tr('');
   renderTopics();
   loadConvList();
 }
@@ -1384,32 +1620,33 @@ function convApi(method,url,body){
   });
 }
 function convDate(ts){
-  try{return new Date(ts).toLocaleString('ru-RU',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});}catch(e){return '';}
+  try{return new Date(ts).toLocaleString(isRu()?'en-GB':'ru-RU',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});}catch(e){return '';}
 }
-function plural(n){var m=n%100,k=n%10;return (m>10&&m<20)?'реплик':k===1?'реплика':(k>1&&k<5)?'реплики':'реплик';}
+function plural(n){if(isRu())return n===1?'message':'messages';var m=n%100,k=n%10;return (m>10&&m<20)?'реплик':k===1?'реплика':(k>1&&k<5)?'реплики':'реплик';}
+function convTitle(c){return (isRu()&&(!c.topic))?T('free'):c.title;}
 function loadConvList(){
   var box=document.getElementById('convBox'),list=document.getElementById('convList'),cont=document.getElementById('convContinue');
   box.style.display='none';
   convApi('GET','/api/conversations').then(function(d){
     if(currentScreen!=='scrTopics')return;
-    var items=(d&&d.conversations)||[];
+    var items=((d&&d.conversations)||[]).filter(function(c){return (c.lang==='ru'?'ru':'en')===(isRu()?'ru':'en');});
     if(!items.length)return;
     box.style.display='block';
     var last=items[0];
-    cont.textContent='\u25B6 Продолжить: '+last.title+' · '+last.count+' '+plural(last.count);
+    cont.textContent=tr('\u25B6 Продолжить: ')+convTitle(last)+' · '+last.count+' '+plural(last.count);
     cont.onclick=function(){openConversation(last.id);};
     list.textContent='';
     items.forEach(function(c){
       var row=document.createElement('div');row.className='conv-item';
       var o=document.createElement('button');o.type='button';o.className='open';
-      o.textContent=c.title;
+      o.textContent=convTitle(c);
       var sm=document.createElement('small');sm.textContent=convDate(c.updated)+' · '+c.count+' '+plural(c.count);
       o.appendChild(sm);
       o.addEventListener('click',function(){openConversation(c.id);});
-      var del=document.createElement('button');del.type='button';del.className='del';del.textContent='\u2715';del.title='Удалить';
+      var del=document.createElement('button');del.type='button';del.className='del';del.textContent='\u2715';del.title=tr('Удалить');
       del.addEventListener('click',function(){
-        if(!confirm('Удалить разговор «'+c.title+'»?'))return;
-        convApi('DELETE','/api/conversations/'+c.id).then(loadConvList,function(){document.getElementById('topicMsg').textContent='Не удалось удалить разговор.';});
+        if(!confirm(isRu()?T('delAsk')+' «'+convTitle(c)+'»?':'Удалить разговор «'+c.title+'»?'))return;
+        convApi('DELETE','/api/conversations/'+c.id).then(loadConvList,function(){document.getElementById('topicMsg').textContent=tr('Не удалось удалить разговор.');});
       });
       row.appendChild(o);row.appendChild(del);list.appendChild(row);
     });
@@ -1420,7 +1657,7 @@ function convSave(role,text){
   if(!c||c.dead)return;
   convChain=convChain.then(function(){
     if(c.dead)return {count:c.count};
-    if(!c.id)return convApi('POST','/api/conversations',{topic:c.topic}).then(function(d){c.id=d.id;return convApi('POST','/api/conversations/'+c.id+'/messages',{role:role,text:text});},function(){c.dead=true;return {count:0};});
+    if(!c.id)return convApi('POST','/api/conversations',{topic:c.topic,lang:isRu()?'ru':'en'}).then(function(d){c.id=d.id;return convApi('POST','/api/conversations/'+c.id+'/messages',{role:role,text:text});},function(){c.dead=true;return {count:0};});
     return convApi('POST','/api/conversations/'+c.id+'/messages',{role:role,text:text});
   }).then(function(d){
     c.count=d.count;
@@ -1439,6 +1676,7 @@ function convSummarize(c){
 function openConversation(id){
   convApi('GET','/api/conversations/'+id).then(function(c){
     var msgs=c.messages||[];
+    if((c.lang==='ru'?'ru':'en')!==(isRu()?'ru':'en')){document.getElementById('topicMsg').textContent=tr('Не удалось открыть разговор.');return;}
     chatConv={id:c.id,summary:c.summary||'',summarizedUpTo:c.summarizedUpTo||0,count:msgs.length};
     chatPending=[];chatStartPending=false;chatOffset=0;
     startChat(c.topic||'',true);
@@ -1446,11 +1684,12 @@ function openConversation(id){
     chatTopic=c.topic||'';
     msgs.forEach(function(m){
       if(m.role==='user')addBubble('me',m.text);
-      else{var p=splitReply(m.text);addBubble('ava',p.eng||m.text,p.expl);}
+      else renderAva(m.text);
     });
-  }).catch(function(){document.getElementById('topicMsg').textContent='Не удалось открыть разговор.';});
+  }).catch(function(){document.getElementById('topicMsg').textContent=tr('Не удалось открыть разговор.');});
 }
 function chatSystemPrompt(topic){
+  if(isRu())return ruChatPrompt(topic);
   var t=topic
     ?'Hold a lively, natural conversation on this topic: "'+topic+'" (the topic may be written in Russian; understand it and talk about it in English). '
     :'There is no fixed topic. Start with a simple friendly question about the student\'s day or life, then follow where the student takes the conversation. ';
@@ -1491,17 +1730,45 @@ function splitReply(text){
   eng=keep.join('\n').replace(/[*_`#]/g,'').trim();
   return {eng:eng,expl:expl};
 }
-var WORD_LS='ava.newWords';
-function loadWords(){try{return JSON.parse(localStorage.getItem(WORD_LS)||'[]');}catch(e){return [];}}
+function wordLs(){return isRu()?'ava.newWords.ru':'ava.newWords';}
+function loadWords(){try{return JSON.parse(localStorage.getItem(wordLs())||'[]');}catch(e){return [];}}
 function saveWord(en,ru){
   var w=loadWords();
   if(!w.some(function(x){return x.en.toLowerCase()===en.toLowerCase();})){
     w.unshift({en:en,ru:ru,t:Date.now()});
     if(w.length>40)w=w.slice(0,40);
-    localStorage.setItem(WORD_LS,JSON.stringify(w));
+    localStorage.setItem(wordLs(),JSON.stringify(w));
   }
 }
+function renderAva(text){
+  if(isRu()){
+    var p=parseRuReply(text);
+    if(p.ok){addRuBubble(p);return p.ru;}
+    addBubble('ava',text);return '';
+  }
+  var parts=splitReply(text);
+  addBubble('ava',parts.eng||text,parts.expl);
+  return parts.eng;
+}
+function addRuBubble(p){
+  var d=document.createElement('div');d.className='bubble ava';
+  var t=document.createElement('div');t.className='rtext';t.textContent=p.ru;
+  t.style.userSelect='text';t.style.webkitUserSelect='text';
+  t.addEventListener('mouseup',function(){handleSelect(t);});
+  t.addEventListener('touchend',function(){setTimeout(function(){handleSelect(t);},100);});
+  d.appendChild(t);
+  if(p.translit){var a=document.createElement('div');a.className='rtl';a.textContent=p.translit;d.appendChild(a);}
+  if(p.translation){var b=document.createElement('div');b.className='rtr';b.textContent=p.translation;d.appendChild(b);}
+  if(p.correction){var e=document.createElement('div');e.className='expl';e.textContent='\uD83D\uDCA1 '+p.correction;d.appendChild(e);}
+  var sb=document.createElement('button');sb.type='button';sb.className='rsay';sb.textContent='\uD83D\uDD0A '+T('say');
+  sb.addEventListener('click',function(){stopSpeech();speak(p.ru);});
+  d.appendChild(sb);
+  chatLog.appendChild(d);
+  chatLog.scrollTop=chatLog.scrollHeight;
+  return d;
+}
 function addBubble(kind,text,expl){
+  if(kind==='err')text=tr(text);
   var d=document.createElement('div');
   d.className='bubble '+kind;
   var t=document.createElement('div');
@@ -1528,23 +1795,24 @@ function handleSelect(el){
   var str=(sel&&sel.toString()||'').trim();
   if(!str||str.length>80)return;
   var btn=document.createElement('button');
-  btn.textContent='Перевести «'+str+'»';
+  btn.textContent=isRu()?T('translate')+' «'+str+'»':'Перевести «'+str+'»';
+  btn.className='trbtn';
   btn.style.cssText='margin-top:6px;padding:6px 10px;border:none;border-radius:8px;background:#38bdf8;color:#0f172a;font-size:13px;cursor:pointer';
   btn.onclick=function(){
     btn.disabled=true;
-    btn.textContent='Перевожу...';
+    btn.textContent=isRu()?T('translating'):'Перевожу...';
     translateWord(str).then(function(ru){
       var box=document.createElement('div');
       box.style.cssText='margin-top:6px;padding:8px;background:#0f172a;border-radius:8px;font-size:13px';
-      box.innerHTML='<b>'+escapeHtml(str)+'</b> → '+escapeHtml(ru)+' <span style="color:#86efac;font-size:11px">(добавлено в список)</span>';
+      box.innerHTML='<b>'+escapeHtml(str)+'</b> → '+escapeHtml(ru)+' <span style="color:#86efac;font-size:11px">'+(isRu()?T('added'):'(добавлено в список)')+'</span>';
       btn.parentNode.insertBefore(box,btn.nextSibling);
       btn.remove();
       saveWord(str,ru);
-    }).catch(function(){btn.textContent='Ошибка';});
+    }).catch(function(){btn.textContent=isRu()?T('error'):'Ошибка';});
   };
   // remove previous translate buttons
   var old=el.parentNode.querySelectorAll('button');
-  old.forEach(function(b){if(b.textContent.indexOf('Перевести')===0)b.remove();});
+  old.forEach(function(b){if(b.className==='trbtn')b.remove();});
   el.parentNode.appendChild(btn);
 }
 function translateWord(word){
@@ -1554,7 +1822,9 @@ function translateWord(word){
     body:JSON.stringify({
       model:CLAUDE_MODEL,
       max_tokens:60,
-      messages:[{role:'user',content:'Translate this English word or short phrase to Russian. Reply with ONLY the Russian translation, nothing else: '+word}]
+      messages:[{role:'user',content:isRu()
+        ?'Translate this Russian word or short phrase to '+(COURSE.explain==='zh'?'Chinese':'English')+'. Reply with ONLY the translation followed by the Latin transliteration of the Russian in brackets, nothing else: '+word
+        :'Translate this English word or short phrase to Russian. Reply with ONLY the Russian translation, nothing else: '+word}]
     })
   }).then(function(r){return r.json();}).then(function(d){
     return (d.content&&d.content[0]&&d.content[0].text||'').trim()||'?';
@@ -1575,10 +1845,10 @@ function startChat(topic,resume){
   showScreen('scrChat');
   chatIO.appendChild(ioBlock);
   ioBlock.style.display='block';
-  inp.placeholder='Write in English or tap the mic...';
+  inp.placeholder=isRu()?T('chatPh'):'Write in English or tap the mic...';
   currentSend=chatSend;
   chatLog.textContent='';
-  document.getElementById('chatTitle').textContent='Свободный разговор'+(topic?' · '+topic:'');
+  document.getElementById('chatTitle').textContent=(isRu()?T('free'):'Свободный разговор')+(topic?' · '+topic:'');
   applyHfUi();
   if(resume)return;
   chatPending=[];chatStartPending=true;
@@ -1599,14 +1869,13 @@ function requestChatReply(restoreText){
     chatStartPending=false;
     chatPending.forEach(function(t){convSave('user',t);});chatPending=[];
     convSave('assistant',text);
-    var parts=splitReply(text);
-    addBubble('ava',parts.eng||text,parts.expl);
+    var spoken=renderAva(text);
     setChatBusy(false);
     if(hfActive&&hfPaused){/* вкладка скрыта/пауза: не озвучиваем */}
-    else if(parts.eng){
+    else if(spoken){
       avaSpeaking=true;
       if(hfActive)hfSetState('speak','Ava говорит…');
-      speak(parts.eng,function(){avaSpeaking=false;if(hfActive)hfListenSoon();});
+      speak(spoken,function(){avaSpeaking=false;if(hfActive)hfListenSoon();});
     }else if(hfActive)hfListenSoon();
   },function(err){
     if(currentScreen!=='scrChat'||history!==chatHistory)return;
@@ -1622,7 +1891,7 @@ function requestChatReply(restoreText){
       var bub=addBubble('err',aborted?'Остановлено.':err.message);
       var retry=document.createElement('button');
       retry.type='button';
-      retry.textContent='Повторить';
+      retry.textContent=tr('Повторить');
       retry.addEventListener('click',function(){
         bub.parentNode.removeChild(bub);
         requestChatReply(null);
@@ -1644,7 +1913,7 @@ document.getElementById('chatTopic').addEventListener('click',openTopics);
 document.getElementById('topicFree').addEventListener('click',function(){startChat('');});
 function startCustomTopic(){
   var v=document.getElementById('customTopic').value.trim();
-  if(!v){document.getElementById('topicMsg').textContent='Введите тему или выберите готовую.';return;}
+  if(!v){document.getElementById('topicMsg').textContent=tr('Введите тему или выберите готовую.');return;}
   startChat(v);
 }
 document.getElementById('customTopicGo').addEventListener('click',startCustomTopic);
@@ -1664,12 +1933,14 @@ var HF_MAX_IDLE_MS=10*60*1000; /* или столько без касания */
 var hfTurns=0,hfLastTouch=Date.now(),hfStarting=false;
 function hfTouch(){hfTurns=0;hfLastTouch=Date.now();}
 ['pointerdown','touchstart','keydown'].forEach(function(ev){document.addEventListener(ev,hfTouch,true);});
+var HF_JUNK_RU=['продолжение следует','спасибо за просмотр','спасибо за внимание','подписывайтесь на канал','подписывайтесь на мой канал','до новых встреч','всем пока','добро пожаловать на канал','субтитры сделал dimatorzok','субтитры делал dimatorzok','субтитры создавал dimatorzok','субтитры подогнал полубес','редактор субтитров а семкин корректор а егорова'];
 var HF_JUNK=['thank you','thanks for watching','thank you for watching','you','subtitles by','subtitles by the amara.org community','please subscribe'];
 function hfIsJunk(t){
   var n=String(t||'').toLowerCase().replace(/[^a-z\u0400-\u04ff0-9' ]+/g,' ').replace(/\s+/g,' ').trim();
   if(!n)return true;
   if(HF_JUNK.indexOf(n)!==-1)return true;
   if(/^subtitles? by\b/.test(n))return true;
+  if(isRu()&&(HF_JUNK_RU.indexOf(n)!==-1||/^(субтитры|редактор субтитров|продолжение следует)|dimatorzok|субтитры (сделал|делал|создавал|подготовил)/.test(n)))return true;
   return false;
 }
 var HF_LS='englishAva.handsFree';
@@ -1679,9 +1950,9 @@ var hfToggle=document.getElementById('hfToggle'),hfPanel=document.getElementById
 try{hfToggle.checked=localStorage.getItem(HF_LS)==='1';}catch(e){}
 function hfSetState(kind,text){
   hfStateEl.className=kind||'';
-  hfStateEl.textContent=text||'';
+  hfStateEl.textContent=tr(text||'');
   hfMainBtn.style.display=(!hfActive||hfPaused)?'block':'none';
-  hfMainBtn.textContent=hfActive?'Нажмите, чтобы продолжить':'Начать разговор';
+  hfMainBtn.textContent=tr(hfActive?'Нажмите, чтобы продолжить':'Начать разговор');
   hfStopBtn.style.display=hfActive?'block':'none';
 }
 function applyHfUi(){
@@ -1791,7 +2062,7 @@ function hfTranscribe(blob,mime,ep){
   var form=new FormData();
   form.append('file',blob,'speech.'+extForMime(mime));
   form.append('model','whisper-1');
-  form.append('language','en');
+  form.append('language',isRu()?'ru':'en');
   hfAbort=(typeof AbortController!=='undefined')?new AbortController():null;
   apiFetch('/api/stt',{method:'POST',body:form,signal:hfAbort?hfAbort.signal:undefined}).then(function(res){
     if(ep!==hfEpoch)return null;
@@ -1958,6 +2229,8 @@ function dictLookup(word){
 document.getElementById('menuDict').addEventListener('click', openDict);
 document.getElementById('dictBack').addEventListener('click', function(){ showScreen('scrMenu'); });
 var dictIO = document.getElementById('dictIO');
+bindRuToggles();
+if(isRu())applyRuUi();
 
 </script>
 </body>

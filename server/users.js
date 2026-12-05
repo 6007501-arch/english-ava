@@ -23,7 +23,7 @@ function dropSessions(login) {
 }
 function die(m) { console.error(m); process.exit(1); }
 
-const [cmd, rawLogin, limitArg] = process.argv.slice(2);
+const [cmd, rawLogin, limitArg, explainArg] = process.argv.slice(2);
 const login = (rawLogin || '').trim().toLowerCase();
 const users = load();
 if (cmd === 'usage') {
@@ -40,7 +40,7 @@ if (cmd === 'usage') {
   const names = Object.keys(users);
   if (!names.length) console.log('(пользователей нет)');
   for (const n of names) console.log(n + (users[n].disabled ? '  [отключён]' : '') + (users[n].admin ? '  [админ]' : '') + '  создан ' + users[n].created);
-} else if (['add', 'passwd', 'disable', 'enable', 'delete', 'admin', 'unadmin', 'limit'].includes(cmd)) {
+} else if (['add', 'passwd', 'disable', 'enable', 'delete', 'admin', 'unadmin', 'limit', 'course'].includes(cmd)) {
   if (!validLogin(login)) die('Укажите логин (a-z, 0-9, . _ -, 2-40 символов)');
   if (cmd === 'add') {
     if (own(users, login)) die('Ошибка: логин «' + login + '» уже есть');
@@ -50,7 +50,12 @@ if (cmd === 'usage') {
     console.log('Пользователь: ' + login + '\nПароль (показан один раз): ' + pw);
   } else {
     if (!own(users, login)) die('Ошибка: логина «' + login + '» нет');
-    if (cmd === 'limit') {
+    if (cmd === 'course') {
+      if (!['en:ru', 'ru:en', 'ru:zh'].includes(limitArg + ':' + explainArg)) die('Использование: course <login> en|ru <ru|en|zh>');
+      users[login].learnLang = limitArg; users[login].explainLang = explainArg;
+      save(users);
+      console.log(login + ': курс ' + (limitArg === 'ru' ? 'русский' : 'английский') + ', объяснения ' + explainArg);
+    } else if (cmd === 'limit') {
       if (limitArg === 'none') delete users[login].limitUsd;
       else {
         const v = Number(limitArg);
@@ -84,5 +89,5 @@ if (cmd === 'usage') {
     }
   }
 } else {
-  die('Использование: node server/users.js add|passwd|disable|enable|delete|admin|unadmin <login> | limit <login> <usd|none> | usage | list');
+  die('Использование: node server/users.js add|passwd|disable|enable|delete|admin|unadmin <login> | limit <login> <usd|none> | course <login> en|ru <ru|en|zh> | usage | list');
 }

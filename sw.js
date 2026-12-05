@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ai-lang-v19';
+const CACHE_NAME = 'ai-lang-v20';
 const SHELL = [
   './english_ava.html',
   './index.html',
