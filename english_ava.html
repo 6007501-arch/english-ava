@@ -6,10 +6,10 @@
 <meta name="theme-color" content="#0f172a">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Ava">
+<meta name="apple-mobile-web-app-title" content="AI Lang">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-192.png">
-<title>English Ava</title>
+<title>AI Lang</title>
 <style>
 body{margin:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#0f172a;color:#e2e8f0;display:flex;flex-direction:column;align-items:center;min-height:100vh;padding:12px}
 .card{width:100%;max-width:420px;background:#1e293b;border-radius:16px;padding:16px;box-shadow:0 8px 32px rgba(0,0,0,.4);position:relative;box-sizing:border-box}
@@ -44,8 +44,7 @@ input:disabled{opacity:.5}
 #settings select{width:100%;margin-bottom:4px;padding:12px;border-radius:10px;border:1px solid #334155;background:#0f172a;color:#e2e8f0;font-size:16px;box-sizing:border-box}
 .settings-actions{display:flex;gap:8px;margin:10px 0 8px}
 .settings-actions button{flex:1;padding:10px;border-radius:10px;border:none;font-size:14px;font-weight:600;cursor:pointer}
-#saveKeys{background:#38bdf8;color:#0f172a}
-#clearKeys{background:#334155;color:#e2e8f0}
+#logoutBtn{background:#334155;color:#e2e8f0}
 .privacy{font-size:12px;color:#fde68a;line-height:1.45;margin:0 0 6px}
 #settingsMsg{font-size:12px;margin:0 0 8px;min-height:0;color:#bbf7d0}
 #status{display:none;margin:0 0 10px;font-size:13px;line-height:1.45}
@@ -91,15 +90,9 @@ input:disabled{opacity:.5}
 <button type="button" id="a2hsDismiss" aria-label="Закрыть">&#10005;</button>
 </div>
 <img class="avatar" src="ava_avatar.jpg" alt="Ava">
-<h1>Ava</h1>
+<h1>AI Lang</h1>
 <div class="sub">English practice · pre-intermediate · lessons and free talk</div>
 <div id="settings">
-<label for="apiKey">Ключ OpenAI (Whisper — распознавание голоса)</label>
-<input id="apiKey" type="password" autocomplete="off" spellcheck="false" placeholder="sk-...">
-<label for="elevenKey">Ключ ElevenLabs (озвучка, голос Sarah)</label>
-<input id="elevenKey" type="password" autocomplete="off" spellcheck="false" placeholder="API key">
-<label for="anthropicKey">Ключ Claude / Anthropic (свободный разговор и проверка ответов)</label>
-<input id="anthropicKey" type="password" autocomplete="off" spellcheck="false" placeholder="Anthropic API key">
 <label for="elevenVoice">Голос ElevenLabs</label>
 <select id="elevenVoice">
 <option value="EXAVITQu4vr4xnSDxMaL">Sarah</option>
@@ -117,15 +110,9 @@ input:disabled{opacity:.5}
 <option value="1">1x</option>
 <option value="1.2">1.2x</option>
 </select>
-<div class="settings-actions">
-<button type="button" id="saveKeys">Сохранить ключи</button>
-<button type="button" id="clearKeys">Удалить ключи</button>
-</div>
+<div class="settings-actions"><button type="button" id="logoutBtn">Выйти</button></div>
 <div id="settingsMsg"></div>
-<p class="privacy">OpenAI: записанный голос отправляется на серверы OpenAI для распознавания речи.</p>
-<p class="privacy">ElevenLabs: текст вопросов и ответов Ava отправляется в ElevenLabs для озвучки.</p>
-<p class="privacy">Anthropic: ваши ответы и сообщения в свободном разговоре отправляются в Anthropic (Claude) для проверки и ответа.</p>
-<p class="privacy">Ключи хранятся только на этом устройстве (localStorage) и используются лишь для запросов к этим сервисам.</p>
+<p class="privacy">Голос и текст ответов передаются сервисам OpenAI (распознавание), ElevenLabs (озвучка) и Anthropic (Claude) через сервер AI Lang.</p>
 </div>
 
 <div id="scrWelcome" class="screen active">
@@ -190,6 +177,53 @@ input:disabled{opacity:.5}
 </div>
 </div>
 <script>
+/* ===== Переезд со старого адреса (GitHub Pages) на AI Lang ===== */
+var NEW_HOME='https://ailang.beautiful-rest.com/english_ava.html';
+function escapeHtml(t){return String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');}
+function isMovableKey(k){
+  if(!k)return false;
+  if(/key$/i.test(k)||/(openai|eleven|anthropic).*key/i.test(k))return false;
+  return k.indexOf('englishAva.')===0||k==='ava.newWords';
+}
+if(/(^|\.)github\.io$/.test(location.hostname)){
+  try{['englishAva.openaiKey','englishAva.elevenKey','englishAva.anthropicKey'].forEach(function(k){localStorage.removeItem(k);});}catch(e){}
+  document.body.innerHTML='<div class="card"><img class="avatar" src="ava_avatar.jpg" alt="Ava"><h1>AI Lang переехал</h1>'
+    +'<div class="sub">Приложение теперь работает по новому адресу. Ваш прогресс можно перенести.</div>'
+    +'<button type="button" id="moveBtn" style="width:100%;padding:14px;border-radius:10px;border:none;background:#38bdf8;color:#0f172a;font-size:18px;font-weight:600;cursor:pointer">Перенести прогресс и перейти</button></div>';
+  document.getElementById('moveBtn').addEventListener('click',function(){
+    var data={},n=0;
+    try{
+      for(var i=0;i<localStorage.length;i++){
+        var k=localStorage.key(i);
+        if(isMovableKey(k)){data[k]=localStorage.getItem(k);n++;}
+      }
+    }catch(e){}
+    location.href=NEW_HOME+(n?'#import='+encodeURIComponent(JSON.stringify(data)):'');
+  });
+  throw new Error('moved to new address');
+}
+(function importProgress(){
+  var h=location.hash||'';
+  if(h.indexOf('#import=')!==0)return;
+  var done=0;
+  try{
+    var data=JSON.parse(decodeURIComponent(h.slice(8)));
+    if(data&&typeof data==='object'){
+      Object.keys(data).forEach(function(k){
+        if(!isMovableKey(k)||typeof data[k]!=='string')return;
+        try{if(localStorage.getItem(k)===null){localStorage.setItem(k,data[k]);done++;}}catch(e){}
+      });
+    }
+  }catch(e){}
+  try{history.replaceState(null,'',location.pathname+location.search);}catch(e){}
+  if(done){
+    var m=document.createElement('div');
+    m.textContent='Прогресс перенесён';
+    m.style.cssText='position:fixed;top:12px;left:50%;transform:translateX(-50%);background:#14532d;color:#bbf7d0;padding:8px 14px;border-radius:10px;font-size:14px;z-index:9';
+    document.body.appendChild(m);
+    setTimeout(function(){m.remove();},4000);
+  }
+})();
 var questions=[
 {q:"Hi! I am Ava. What is your name?",a:/my name is|i am|i'm/i,tip:"Say: My name is Anton."},
 {q:"Nice to meet you, Anton! How are you today?",a:/i am|i'm|fine|good|okay|great/i,tip:"Say: I am fine, thank you."},
@@ -202,10 +236,21 @@ var qEl=document.getElementById('question'),fb=document.getElementById('feedback
 var statusEl=document.getElementById('status');
 var settingsEl=document.getElementById('settings');
 var settingsBtn=document.getElementById('settingsBtn');
-var apiKeyInput=document.getElementById('apiKey');
 var settingsMsg=document.getElementById('settingsMsg');
-var KEY_LS='englishAva.openaiKey';
-var ELEVEN_KEY_LS='englishAva.elevenKey';
+/* auth + same-origin API */
+try{['englishAva.openaiKey','englishAva.elevenKey','englishAva.anthropicKey'].forEach(function(k){localStorage.removeItem(k);});}catch(e){}
+function toLogin(){location.href='login.html';}
+function apiFetch(url,opts){
+  opts=opts||{};
+  opts.credentials='same-origin';
+  return fetch(url,opts).then(function(res){
+    if(res.status===401)toLogin();
+    return res;
+  });
+}
+fetch('/api/me',{credentials:'same-origin'}).then(function(r){if(r.status===401)toLogin();}).catch(function(){});
+var RATE_MSG='Слишком много запросов, подождите минуту';
+var DOWN_MSG='Сервис временно недоступен';
 var ELEVEN_VOICE_LS='englishAva.elevenVoice';
 var ELEVEN_SPEED_LS='englishAva.elevenSpeed';
 var DEFAULT_ELEVEN_VOICE='EXAVITQu4vr4xnSDxMaL';
@@ -316,7 +361,6 @@ var elevenAudio=null;
 var elevenCache={};
 var elevenListenersBound=false;
 var SILENT_MP3='data:audio/mpeg;base64,SUQzBAAAAAAAIlRTU0UAAAAOAAADTGF2ZjYxLjcuMTAzAAAAAAAAAAAAAAD/+0DAAAAAAAAAAAAAAAAAAAAAAABJbmZvAAAADwAAAAMAAAHuAJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlMrKysrKysrKysrKysrKysrKysrKysrKysrKysrKysrKyv///////////////////////////////////////////wAAAABMYXZjNjEuMTkAAAAAAAAAAAAAAAAkAqMAAAAAAAAB7idaP3AAAAAAAP/7EMQAA8AAAaQAAAAgAAA0gAAABExBTUUzLjEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//sQxCmDwAABpAAAACAAADSAAAAEVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVX/+xDEUwPAAAGkAAAAIAAANIAAAARVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVQ==';
-function getElevenKey(){return (localStorage.getItem(ELEVEN_KEY_LS)||'').trim();}
 function getElevenVoice(){return (localStorage.getItem(ELEVEN_VOICE_LS)||DEFAULT_ELEVEN_VOICE).trim()||DEFAULT_ELEVEN_VOICE;}
 function getElevenSpeed(){
   var n=parseFloat((localStorage.getItem(ELEVEN_SPEED_LS)||'').trim());
@@ -389,17 +433,16 @@ function elevenErrorMessage(status,txt){
   }catch(e){}
   return msg;
 }
-function speakElevenLabs(t,key){
+function speakElevenLabs(t){
   var voiceId=getElevenVoice();
   var speed=getElevenSpeed();
   var gen=speechEpoch;
   dbg('ElevenLabs request start voice='+voiceId+' speed='+speed+' chars='+t.length);
-  fetch('https://api.elevenlabs.io/v1/text-to-speech/'+encodeURIComponent(voiceId),{
+  apiFetch('/api/tts/'+encodeURIComponent(voiceId),{
     method:'POST',
     headers:{
       'Accept':'audio/mpeg',
-      'Content-Type':'application/json',
-      'xi-api-key':key
+      'Content-Type':'application/json'
     },
     body:JSON.stringify({
       text:t,
@@ -410,7 +453,7 @@ function speakElevenLabs(t,key){
     dbg('ElevenLabs HTTP '+res.status+' '+(res.headers.get('content-type')||''));
     if(!res.ok){
       return res.text().then(function(txt){
-        if(gen===speechEpoch)speakBrowser(t,elevenErrorMessage(res.status,txt));
+        if(gen===speechEpoch)speakBrowser(t,res.status===429?RATE_MSG:(res.status===502?DOWN_MSG:elevenErrorMessage(res.status,txt)));
       });
     }
     return res.blob().then(function(blob){
@@ -429,17 +472,12 @@ function speakElevenLabs(t,key){
   });
 }
 function speak(t){
-  var key=getElevenKey();
-  if(!key){
-    speakBrowser(t,'no ElevenLabs key');
-    return;
-  }
   if(elevenCache[elevenCacheKey(t)]){
     dbg('ElevenLabs cache hit voice='+getElevenVoice()+' speed='+getElevenSpeed());
     playElevenUrl(elevenCache[elevenCacheKey(t)]);
     return;
   }
-  speakElevenLabs(t,key);
+  speakElevenLabs(t);
 }
 function stopSpeech(){
   speechEpoch++;
@@ -452,9 +490,6 @@ function setStatus(text,kind){
   statusEl.textContent=text;
   statusEl.style.display='block';
 }
-function getApiKey(){return (localStorage.getItem(KEY_LS)||'').trim();}
-var elevenKeyInput=document.getElementById('elevenKey');
-var anthropicKeyInput=document.getElementById('anthropicKey');
 var elevenVoiceSel=document.getElementById('elevenVoice');
 var elevenSpeedSel=document.getElementById('elevenSpeed');
 function syncSpeedSelect(){
@@ -485,39 +520,13 @@ function openSettings(open){
   settingsEl.classList.toggle('open',open);
   settingsMsg.textContent='';
   if(open){
-    apiKeyInput.value=getApiKey();
-    elevenKeyInput.value=getElevenKey();
-    anthropicKeyInput.value=(localStorage.getItem('englishAva.anthropicKey')||'').trim();
     syncVoiceSelect();
     syncSpeedSelect();
   }
 }
-function storeKey(name,val){
-  val=(val||'').trim();
-  if(val)localStorage.setItem(name,val);
-  else localStorage.removeItem(name);
-}
 settingsBtn.addEventListener('click',function(){openSettings();});
-document.getElementById('saveKeys').addEventListener('click',function(){
-  storeKey(KEY_LS,apiKeyInput.value);
-  storeKey(ELEVEN_KEY_LS,elevenKeyInput.value);
-  storeKey('englishAva.anthropicKey',anthropicKeyInput.value);
-  localStorage.setItem(ELEVEN_VOICE_LS,elevenVoiceSel.value||DEFAULT_ELEVEN_VOICE);
-  localStorage.setItem(ELEVEN_SPEED_LS,elevenSpeedSel.value||String(DEFAULT_ELEVEN_SPEED));
-  elevenCache={};
-  settingsMsg.style.color='#bbf7d0';
-  settingsMsg.textContent='Ключи сохранены на этом устройстве.';
-});
-document.getElementById('clearKeys').addEventListener('click',function(){
-  localStorage.removeItem(KEY_LS);
-  localStorage.removeItem(ELEVEN_KEY_LS);
-  localStorage.removeItem('englishAva.anthropicKey');
-  apiKeyInput.value='';
-  elevenKeyInput.value='';
-  anthropicKeyInput.value='';
-  elevenCache={};
-  settingsMsg.style.color='#bbf7d0';
-  settingsMsg.textContent='Ключи удалены.';
+document.getElementById('logoutBtn').addEventListener('click',function(){
+  fetch('/api/logout',{method:'POST',credentials:'same-origin'}).catch(function(){}).then(toLogin);
 });
 elevenVoiceSel.addEventListener('change',function(){
   localStorage.setItem(ELEVEN_VOICE_LS,elevenVoiceSel.value||DEFAULT_ELEVEN_VOICE);
@@ -616,11 +625,6 @@ function startSilenceWatch(startedAt){
 }
 function startRecording(){
   if(recording||transcribing)return;
-  if(!getApiKey()){
-    setStatus('Добавьте ключ OpenAI API в настройках.','err');
-    openSettings(true);
-    return;
-  }
   if(typeof MediaRecorder==='undefined'||!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
     setStatus('Запись звука не поддерживается в этом браузере. Введите ответ текстом.','err');
     return;
@@ -676,12 +680,6 @@ function startRecording(){
   });
 }
 function transcribeBlob(blob,mime){
-  var key=getApiKey();
-  if(!key){
-    setStatus('Добавьте ключ OpenAI API в настройках.','err');
-    openSettings(true);
-    return;
-  }
   transcribing=true;
   mic.disabled=true;
   setStatus('Распознаю речь…','wait');
@@ -690,19 +688,22 @@ function transcribeBlob(blob,mime){
   form.append('file',blob,'speech.'+extForMime(mime));
   form.append('model','whisper-1');
   form.append('language','en');
-  fetch('https://api.openai.com/v1/audio/transcriptions',{
+  apiFetch('/api/stt',{
     method:'POST',
-    headers:{Authorization:'Bearer '+key},
     body:form
   }).then(function(res){
-    if(res.status===401){
-      setStatus('Ключ API недействителен. Проверьте его в настройках.','err');
-      openSettings(true);
+    if(res.status===401)return null;
+    if(res.status===429){
+      setStatus(RATE_MSG,'err');
+      return null;
+    }
+    if(res.status===502){
+      setStatus(DOWN_MSG,'err');
       return null;
     }
     if(!res.ok){
       return res.json().catch(function(){return {};}).then(function(j){
-        var msg=(j&&j.error&&j.error.message)?j.error.message:'';
+        var msg=(j&&j.message)?j.message:'';
         setStatus('Не удалось распознать речь'+(msg?': '+msg:'. Попробуйте ещё раз.'), 'err');
         return null;
       });
@@ -735,10 +736,8 @@ if('serviceWorker' in navigator){
   navigator.serviceWorker.register('./sw.js').catch(function(){});
 }
 /* ===== App: screens, Claude, lessons, free talk ===== */
-var ANTHROPIC_KEY_LS='englishAva.anthropicKey';
 var LESSON_LS_PREFIX='englishAva.lesson.';
 var CLAUDE_MODEL='claude-sonnet-5-5';
-function getAnthropicKey(){return (localStorage.getItem(ANTHROPIC_KEY_LS)||'').trim();}
 var ioBlock=document.getElementById('ioBlock');
 var lessonIO=document.getElementById('lessonIO');
 var chatIO=document.getElementById('chatIO');
@@ -794,28 +793,25 @@ function onVoiceText(text){
 /* ---- Claude ---- */
 function claudeError(code,message){return {code:code,message:message};}
 function callClaude(system,messages,maxTokens){
-  var key=getAnthropicKey();
-  if(!key){
-    return Promise.reject(claudeError('nokey','Добавьте ключ Claude (Anthropic) в настройках ⚙.'));
-  }
-  return fetch('https://api.anthropic.com/v1/messages',{
+  return apiFetch('/api/claude',{
     method:'POST',
-    headers:{
-      'x-api-key':key,
-      'anthropic-version':'2023-06-01',
-      'content-type':'application/json',
-      'anthropic-dangerous-direct-browser-access':'true'
-    },
+    headers:{'content-type':'application/json'},
     body:JSON.stringify({model:CLAUDE_MODEL,max_tokens:maxTokens,system:system,messages:messages})
   }).then(function(res){
     return res.text().then(function(txt){
       var j=null;
       try{j=JSON.parse(txt);}catch(e){}
       if(res.status===401){
-        throw claudeError('401','Ключ Claude недействителен. Проверьте его в настройках ⚙.');
+        throw claudeError('401','Нужно войти заново.');
+      }
+      if(res.status===429){
+        throw claudeError('rate',RATE_MSG);
+      }
+      if(res.status===502){
+        throw claudeError('down',DOWN_MSG);
       }
       if(!res.ok){
-        var m=(j&&j.error&&j.error.message)?': '+j.error.message:'';
+        var m=(j&&j.message)?': '+j.message:'';
         throw claudeError('http','Ошибка Claude (HTTP '+res.status+')'+m);
       }
       var out='';
@@ -1071,9 +1067,6 @@ function parseClaudeVerdict(text){
 }
 function checkLessonAnswer(L,item,v){
   var local=localCheck(item,v);
-  if(!getAnthropicKey()){
-    return Promise.resolve({ok:local,msg:'',via:'local'});
-  }
   var system='You check short spoken or typed answers of a Russian-speaking Pre-Intermediate English student. '
     +'Lesson: '+L.title+'. Question given to the student: '+item.q+' Example of a good answer: '+item.ref+' '
     +'Decide whether the student\'s answer is acceptable: it must answer this question correctly and be grammatically fine; '
@@ -1253,7 +1246,7 @@ function handleSelect(el){
     translateWord(str).then(function(ru){
       var box=document.createElement('div');
       box.style.cssText='margin-top:6px;padding:8px;background:#0f172a;border-radius:8px;font-size:13px';
-      box.innerHTML='<b>'+str+'</b> → '+ru+' <span style="color:#86efac;font-size:11px">(добавлено в список)</span>';
+      box.innerHTML='<b>'+escapeHtml(str)+'</b> → '+escapeHtml(ru)+' <span style="color:#86efac;font-size:11px">(добавлено в список)</span>';
       btn.parentNode.insertBefore(box,btn.nextSibling);
       btn.remove();
       saveWord(str,ru);
@@ -1265,11 +1258,9 @@ function handleSelect(el){
   el.parentNode.appendChild(btn);
 }
 function translateWord(word){
-  var key=getAnthropicKey();
-  if(!key)return Promise.reject();
-  return fetch('https://api.anthropic.com/v1/messages',{
+  return apiFetch('/api/claude',{
     method:'POST',
-    headers:{'Content-Type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01'},
+    headers:{'Content-Type':'application/json'},
     body:JSON.stringify({
       model:CLAUDE_MODEL,
       max_tokens:60,
@@ -1288,11 +1279,6 @@ function setChatBusy(b){
   busy=b;
 }
 function startChat(topic){
-  if(!getAnthropicKey()){
-    document.getElementById('topicMsg').textContent='Добавьте ключ Claude (Anthropic) в настройках ⚙, чтобы начать разговор.';
-    openSettings(true);
-    return;
-  }
   chatTopic=topic;
   chatHistory=[{role:'user',content:'Please start the conversation. Topic: '+topic+'.'}];
   showScreen('scrChat');
@@ -1333,7 +1319,6 @@ function requestChatReply(restoreText){
       });
       bub.appendChild(retry);
     }
-    if(err.code==='nokey'||err.code==='401')openSettings(true);
   });
 }
 function chatSend(v){
@@ -1383,23 +1368,25 @@ function openDict(){
 }
 function dictLookup(word){
   if(!word) return;
-  dictResult.innerHTML = '<div style="opacity:.7">Ищу «'+word+'»...</div>';
-  var key = getAnthropicKey();
-  if(!key){ dictResult.innerHTML = '<div class="err">Добавьте ключ Claude в настройках</div>'; return; }
-  fetch('https://api.anthropic.com/v1/messages',{
+  dictResult.innerHTML = '<div style="opacity:.7">Ищу «'+escapeHtml(word)+'»...</div>';
+  apiFetch('/api/claude',{
     method:'POST',
-    headers:{'Content-Type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
+    headers:{'Content-Type':'application/json'},
     body:JSON.stringify({
       model: CLAUDE_MODEL,
       max_tokens: 300,
       messages:[{role:'user', content: 'Explain this English word or phrase for a Russian Pre-Intermediate student. Reply in this format:\nПеревод: ...\nОбъяснение: ...\nПримеры:\n1. ...\n2. ...\n3. ...\nWord: '+word}]
     })
-  }).then(r=>r.json()).then(d=>{
+  }).then(r=>{
+    if(r.status===429) throw new Error('rate');
+    if(r.status===502) throw new Error('down');
+    return r.json();
+  }).then(d=>{
     var text = (d.content&&d.content[0]&&d.content[0].text)||'Не удалось получить ответ';
-    dictResult.innerHTML = '<div style="white-space:pre-wrap;line-height:1.5">'+text.replace(/</g,'<')+'</div>';
+    dictResult.innerHTML = '<div style="white-space:pre-wrap;line-height:1.5">'+text.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')+'</div>';
     // Auto-save to words
     try{ saveWord(word, text.split('\n')[0].replace('Перевод:','').trim()); }catch(e){}
-  }).catch(()=>{ dictResult.innerHTML = '<div class="err">Ошибка запроса</div>'; });
+  }).catch(e=>{ dictResult.innerHTML = '<div class="err">'+(e&&e.message==='rate'?RATE_MSG:(e&&e.message==='down'?DOWN_MSG:'Ошибка запроса'))+'</div>'; });
 }
 document.getElementById('menuDict').addEventListener('click', openDict);
 document.getElementById('dictBack').addEventListener('click', function(){ showScreen('scrMenu'); });

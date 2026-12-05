@@ -1,8 +1,9 @@
 {
-  "name": "English Ava",
-  "short_name": "Ava",
+  "name": "AI Lang",
+  "short_name": "AI Lang",
+  "id": "/",
   "display": "standalone",
-  "start_url": ".",
+  "start_url": "english_ava.html",
   "scope": ".",
   "background_color": "#0f172a",
   "theme_color": "#0f172a",

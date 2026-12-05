@@ -1,0 +1,58 @@
+# AI Lang — сервер
+
+Сервер 146.190.98.57 (DigitalOcean, общий с сайтом Beautiful Rest). Адрес: https://ailang.beautiful-rest.com
+
+## 1. Первичная настройка (один раз, руками, от root)
+
+1. Пользователь и каталоги:
+   ```
+   useradd -r -m -d /home/ailang -s /usr/sbin/nologin ailang
+   mkdir -p /opt/ailang/app /opt/ailang/data /var/www/acme
+   chown -R ailang:ailang /opt/ailang
+   touch /opt/ailang/.env && chown ailang:ailang /opt/ailang/.env && chmod 600 /opt/ailang/.env
+   ```
+   Нужны Node 22, pm2 (глобально), rsync.
+2. Автозапуск pm2: `pm2 startup systemd -u ailang --hp /home/ailang` (выполнить напечатанную команду).
+3. nginx, сначала только порт 80:
+   ```
+   cp deploy/nginx-ailang-http.conf /etc/nginx/sites-available/ailang
+   ln -s /etc/nginx/sites-available/ailang /etc/nginx/sites-enabled/ailang
+   nginx -t && systemctl reload nginx
+   ```
+4. Сертификат: `certbot certonly --webroot -w /var/www/acme -d ailang.beautiful-rest.com --deploy-hook "systemctl reload nginx"`
+5. Полный конфиг: `cp deploy/nginx-ailang.conf /etc/nginx/sites-available/ailang && nginx -t && systemctl reload nginx`
+   Только reload, никогда restart: на сервере живёт Beautiful Rest.
+6. Первая выкладка и ключи — см. ниже.
+
+## 2. Выкладка
+
+С дев-машины: `cd ~/projects/english-ava && ./deploy.sh`. Копирует файлы, перезапускает pm2, проверяет, что `/api/me` отвечает 401. Повторять можно сколько угодно.
+
+## 3. Ключи API
+
+`bash ~/projects/english-ava/deploy/set-keys.sh` — спрашивает ключи скрыто, пишет в `/opt/ailang/.env` (600), перезагружает сервис. Пустой ввод — не менять.
+
+## 4. Пользователи
+
+На сервере от root:
+```
+sudo -u ailang -H env ENV_FILE=/opt/ailang/.env node /opt/ailang/app/server/users.js add <логин>
+... passwd <логин>     # новый пароль, сессии сбрасываются
+... disable <логин>    # отключить (enable — вернуть)
+... list
+```
+Пароль печатается один раз.
+
+## 5. Откат
+
+Убрать сайт, не затрагивая Beautiful Rest:
+```
+sudo -u ailang -H pm2 delete ailang && sudo -u ailang -H pm2 save
+rm /etc/nginx/sites-enabled/ailang
+nginx -t && systemctl reload nginx
+```
+Вернуть прошлую версию кода: `git checkout <коммит> && ./deploy.sh` (на дев-машине), затем `git checkout main`.
+
+## Заметки
+- Данные (пользователи, сессии) — `/opt/ailang/data`, при выкладке не трогаются.
+- Старый адрес (GitHub Pages) показывает экран «AI Lang переехал» и переносит прогресс через `#import=`.
