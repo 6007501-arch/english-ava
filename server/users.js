@@ -69,6 +69,7 @@ if (cmd === 'usage') {
       const uf = path.join(CFG.DATA_DIR, 'usage.json');
       const usg = readMap(uf);
       if (own(usg, login)) { delete usg[login]; writeAtomic(uf, JSON.stringify(usg, null, 2)); }
+      try { require('fs').unlinkSync(path.join(CFG.DATA_DIR, 'conversations', login + '.json')); } catch (e) {}
       console.log(login + ' удалён');
     } else if (cmd === 'passwd') {
       const pw = genPassword();

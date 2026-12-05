@@ -339,6 +339,130 @@ async function proxyClaude(req, res, sess) {
   return providerReply(res, r, txt, 'anthropic');
 }
 
+// ---- разговоры (хранятся на сервере по учётке) ----
+const CONV_DIR = path.join(CFG.DATA_DIR, 'conversations');
+const CONV_FILE_MAX = 10 * 1024 * 1024;
+const summarizing = new Set(); // login/id: сводка уже идёт
+const convTooBig = (login, extra) => { try { return fs.statSync(convFile(login)).size + extra > CONV_FILE_MAX; } catch (e) { return false; } };
+const CONV_MAX = 200, CONV_MSGS_MAX = 1000, CONV_TEXT_MAX = 4000;
+const SUM_TRIGGER = 30, SUM_KEEP = 20;
+const convFile = (login) => path.join(CONV_DIR, login + '.json');
+const convLoad = (login) => readMap(convFile(login));
+function convSave(login, map) {
+  const ids = Object.keys(map);
+  if (ids.length > CONV_MAX) { // сначала пустые, потом самые старые
+    ids.sort((a, b) => (map[b].messages.length ? 1 : 0) - (map[a].messages.length ? 1 : 0) || map[b].updated - map[a].updated);
+    for (const id of ids.slice(CONV_MAX)) delete map[id];
+  }
+  writeAtomic(convFile(login), JSON.stringify(map));
+}
+const CONV_ID_RE = /^[0-9a-f]{16}$/;
+const CONV_ROUTE_RE = /^\/api\/conversations(?:\/([^/]+)(?:\/(messages|summarize))?)?$/;
+function convDir() { try { fs.mkdirSync(CONV_DIR, { recursive: true, mode: 0o700 }); } catch (e) {} }
+
+async function proxySummarize(req, res, login, conv0Id) {
+  if (!CFG.ANTHROPIC_API_KEY) return send(res, 503, { error: 'not_configured' }), 503;
+  const map0 = convLoad(login);
+  const c0 = own(map0, conv0Id) ? map0[conv0Id] : null;
+  if (!c0) return send(res, 404, { error: 'not_found' }), 404;
+  const from = c0.summarizedUpTo | 0, to = c0.messages.length - SUM_KEEP;
+  if (c0.messages.length - from <= SUM_TRIGGER) return send(res, 200, { summarized: false, summary: c0.summary || '', summarizedUpTo: from }), 200;
+  let tr = c0.messages.slice(from, to).map((m) => (m.role === 'user' ? 'Student: ' : 'Ava: ') + String(m.text).slice(0, 600)).join('\n');
+  if (tr.length > 40000) tr = tr.slice(tr.length - 40000);
+  const out = {
+    model: 'claude-haiku-5-5', max_tokens: 400,
+    system: 'You summarize a conversation between Ava (an English teacher) and a Russian-speaking Pre-Intermediate student. Write 5-8 short lines in English: what they talked about, facts about the student (name, job, family, interests), and the student\'s typical mistakes. No markdown. Plain text only.',
+    messages: [{ role: 'user', content: (c0.summary ? 'Previous summary:\n' + c0.summary + '\n\nNew part of the conversation:\n' : 'Conversation:\n') + tr }],
+  };
+  const pr = PRICES[out.model];
+  const est = (JSON.stringify(out).length / 3 * pr.in + out.max_tokens * pr.out) / 1e6;
+  const rc = reserve(res, login, est);
+  if (rc) return rc;
+  let r;
+  try {
+    r = await fetch(CFG.ANTHROPIC_BASE + '/v1/messages', {
+      method: 'POST',
+      headers: { 'x-api-key': CFG.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
+      body: JSON.stringify(out),
+      signal: AbortSignal.any([res.ac.signal, AbortSignal.timeout(110000)]),
+    });
+  } catch (e) {
+    if (res.ac.signal.aborted) addUsage(res, login, 'claude', est, true);
+    return send(res, 502, { error: 'upstream' }), 502;
+  }
+  const txt = await providerText(r, res, 'claude', est);
+  if (txt === null) return 502;
+  if (!r.ok) return providerReply(res, r, txt, 'anthropic');
+  let j = null; try { j = JSON.parse(txt); } catch (e) {}
+  if (j) addUsage(res, login, 'claude', claudeCost(out.model, j.usage));
+  let sum = '';
+  if (j && Array.isArray(j.content)) for (const b of j.content) if (b && b.type === 'text' && typeof b.text === 'string') sum += b.text;
+  sum = sum.trim().slice(0, 3000);
+  if (!sum) return send(res, 502, { error: 'upstream' }), 502;
+  const map = convLoad(login); // между await разговор мог измениться
+  const c = own(map, conv0Id) ? map[conv0Id] : null;
+  if (!c) return send(res, 404, { error: 'not_found' }), 404;
+  if ((c.summarizedUpTo | 0) === from) { c.summary = sum; c.summarizedUpTo = to; convSave(login, map); }
+  send(res, 200, { summarized: true, summary: c.summary, summarizedUpTo: c.summarizedUpTo });
+  return 200;
+}
+
+async function handleConversations(req, res, login, pathname, m) {
+  const id = m[1], sub = m[2];
+  if (!id) {
+    if (req.method === 'GET') {
+      const map = convLoad(login);
+      const list = Object.values(map).filter((c) => c.messages.length).sort((a, b) => b.updated - a.updated)
+        .map((c) => ({ id: c.id, title: c.title, topic: c.topic, updated: c.updated, count: c.messages.length }));
+      return send(res, 200, { conversations: list }), 200;
+    }
+    if (req.method === 'POST') {
+      const b = await jsonBody(req, res, 4 * 1024, true);
+      if (b === undefined) return 400;
+      const topic = typeof b.topic === 'string' ? b.topic.replace(/\s+/g, ' ').trim().slice(0, 100) : '';
+      if (!rateOk(login)) return send(res, 429, { error: 'rate' }), 429;
+      if (convTooBig(login, 1024)) return send(res, 409, { error: 'full' }), 409;
+      const now = Date.now();
+      const map = convLoad(login);
+      for (const k of Object.keys(map)) if (!map[k].messages.length && now - map[k].updated > 3600e3) delete map[k]; // брошенные пустые
+      const c = { id: crypto.randomBytes(8).toString('hex'), title: topic || 'Свободный разговор', topic, created: now, updated: now, messages: [], summary: '', summarizedUpTo: 0 };
+      map[c.id] = c; convSave(login, map);
+      return send(res, 200, c), 200;
+    }
+    return send(res, 404, { error: 'not_found' }), 404;
+  }
+  if (!CONV_ID_RE.test(id)) return send(res, 404, { error: 'not_found' }), 404;
+  if (sub === 'summarize' && req.method === 'POST') {
+    if (!rateOk(login)) return send(res, 429, { error: 'rate' }), 429;
+    const key = login + '/' + id;
+    if (summarizing.has(key)) return send(res, 409, { error: 'busy' }), 409;
+    summarizing.add(key);
+    res.acct = login;
+    try { return await proxySummarize(req, res, login, id); } finally { summarizing.delete(key); }
+  }
+  let b = null;
+  if (sub === 'messages' && req.method === 'POST') { // тело читаем ДО загрузки файла: между convLoad и convSave нет await
+    if (!rateOk(login)) return send(res, 429, { error: 'rate' }), 429;
+    b = await jsonBody(req, res, 16 * 1024);
+    if (b === undefined) return 400;
+  }
+  const map = convLoad(login);
+  const c = own(map, id) ? map[id] : null;
+  if (!c) return send(res, 404, { error: 'not_found' }), 404;
+  if (!sub && req.method === 'GET') return send(res, 200, c), 200;
+  if (!sub && req.method === 'DELETE') { delete map[id]; convSave(login, map); return send(res, 200, { ok: true }), 200; }
+  if (sub === 'messages' && req.method === 'POST') {
+    if ((b.role !== 'user' && b.role !== 'assistant') || typeof b.text !== 'string' || !b.text.trim()) return send(res, 400, { error: 'bad_request' }), 400;
+    if (c.messages.length >= CONV_MSGS_MAX || convTooBig(login, CONV_TEXT_MAX + 200)) return send(res, 409, { error: 'full' }), 409;
+    const now = Date.now();
+    c.messages.push({ role: b.role, text: b.text.slice(0, CONV_TEXT_MAX), ts: now });
+    c.updated = now;
+    convSave(login, map);
+    return send(res, 200, { count: c.messages.length }), 200;
+  }
+  return send(res, 404, { error: 'not_found' }), 404;
+}
+
 // multipart: ровно одно поле model, значение whisper-1
 function multipartModelOk(ct, body) {
   const bm = /boundary=(?:"([^"]+)"|([^;\s]+))/i.exec(ct);
@@ -680,7 +804,7 @@ function serveStatic(req, res, pathname) {
   return 200;
 }
 
-const JSON_ROUTES_RE = /^\/api\/admin\/users\/[^/]+\/(limit|voice)$/;
+const JSON_ROUTES_RE = /^\/api\/(admin\/users\/[^/]+\/(limit|voice)|conversations(\/[^/]+\/(messages|summarize))?)$/;
 const JSON_ROUTES = new Set(['/api/login', '/api/register', '/api/register/check', '/api/password', '/api/claude', '/api/admin/invites']);
 // CSRF: Origin (если есть) должен совпадать; JSON-ручки требуют application/json
 function guardWrite(req, res, pathname) {
@@ -728,6 +852,7 @@ const server = http.createServer(async (req, res) => {
       send(res, 200, { ok: true }, { 'Set-Cookie': setCookie('', 0) });
       return;
     }
+    { const cm = CONV_ROUTE_RE.exec(pathname); if (cm) { convDir(); status = await handleConversations(req, res, login, pathname, cm); return; } }
     const isProxy = pathname === '/api/claude' || pathname === '/api/stt' || pathname.startsWith('/api/tts/');
     if (!isProxy || req.method !== 'POST') { status = 404; send(res, 404, { error: 'not_found' }); return; }
     if (!rateOk(login)) { status = 429; send(res, 429, { error: 'rate' }); return; }

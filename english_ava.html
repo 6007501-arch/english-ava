@@ -81,6 +81,14 @@ input:disabled{opacity:.5}
 .replay{margin:0 0 10px;padding:6px 10px;border:none;border-radius:8px;background:#334155;color:#e2e8f0;font-size:13px;cursor:pointer}
 #feedback button{margin-top:8px;padding:8px 14px;border:none;border-radius:8px;background:#38bdf8;color:#0f172a;font-weight:600;cursor:pointer;display:block}
 #customTopic{margin:0}
+#convBox{margin:0 0 12px}
+#convBox .h3{font-size:13px;color:#94a3b8;margin:10px 0 6px}
+#convContinue{width:100%;padding:14px;border-radius:10px;border:none;background:#38bdf8;color:#0f172a;font-size:16px;font-weight:600;cursor:pointer;margin-bottom:8px;text-align:left}
+#convList{max-height:220px;overflow-y:auto}
+.conv-item{display:flex;gap:6px;margin-bottom:6px}
+.conv-item .open{flex:1;padding:10px;border:none;border-radius:10px;background:#334155;color:#e2e8f0;font-size:14px;cursor:pointer;text-align:left}
+.conv-item .open small{display:block;color:#94a3b8;font-size:12px;margin-top:2px}
+.conv-item .del{width:40px;border:none;border-radius:10px;background:#713f12;color:#fde68a;font-size:16px;cursor:pointer}
 .topic-free{width:100%;padding:14px;border-radius:10px;border:none;background:#38bdf8;color:#0f172a;font-size:16px;font-weight:600;cursor:pointer;margin-bottom:10px}
 .topic-custom{margin:0 0 10px}
 .topic-custom .row{margin-bottom:0}
@@ -183,6 +191,12 @@ input:disabled{opacity:.5}
 
 <div id="scrTopics" class="screen">
 <div class="h2">Свободный разговор</div>
+<div id="convBox" style="display:none">
+<button type="button" id="convContinue"></button>
+<div class="h3">Прошлые разговоры</div>
+<div id="convList"></div>
+<div class="h3">Новый разговор</div>
+</div>
 <button type="button" class="topic-free" id="topicFree">&#128172; Свободный разговор (без темы)</button>
 <div class="topic-custom"><div class="ru" style="margin-bottom:6px">Своя тема — по-русски или по-английски:</div>
 <div class="row"><input id="customTopic" type="text" maxlength="100" placeholder="Например: футбол / my job" autocomplete="off" enterkeyhint="go"><button type="button" id="customTopicGo">Начать</button></div></div>
@@ -1357,6 +1371,84 @@ function openTopics(){
   showScreen('scrTopics');
   document.getElementById('topicMsg').textContent='';
   renderTopics();
+  loadConvList();
+}
+/* ---- Разговоры на сервере ---- */
+var chatConv=null,chatPending=[],chatStartPending=false,convChain=Promise.resolve(),convSummarizing=false;
+function convApi(method,url,body){
+  var o={method:method};
+  if(body!==undefined){o.headers={'Content-Type':'application/json'};o.body=JSON.stringify(body);}
+  return apiFetch(url,o).then(function(r){
+    if(!r.ok){var e=new Error('HTTP '+r.status);e.status=r.status;throw e;}
+    return r.json();
+  });
+}
+function convDate(ts){
+  try{return new Date(ts).toLocaleString('ru-RU',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});}catch(e){return '';}
+}
+function plural(n){var m=n%100,k=n%10;return (m>10&&m<20)?'реплик':k===1?'реплика':(k>1&&k<5)?'реплики':'реплик';}
+function loadConvList(){
+  var box=document.getElementById('convBox'),list=document.getElementById('convList'),cont=document.getElementById('convContinue');
+  box.style.display='none';
+  convApi('GET','/api/conversations').then(function(d){
+    if(currentScreen!=='scrTopics')return;
+    var items=(d&&d.conversations)||[];
+    if(!items.length)return;
+    box.style.display='block';
+    var last=items[0];
+    cont.textContent='\u25B6 Продолжить: '+last.title+' · '+last.count+' '+plural(last.count);
+    cont.onclick=function(){openConversation(last.id);};
+    list.textContent='';
+    items.forEach(function(c){
+      var row=document.createElement('div');row.className='conv-item';
+      var o=document.createElement('button');o.type='button';o.className='open';
+      o.textContent=c.title;
+      var sm=document.createElement('small');sm.textContent=convDate(c.updated)+' · '+c.count+' '+plural(c.count);
+      o.appendChild(sm);
+      o.addEventListener('click',function(){openConversation(c.id);});
+      var del=document.createElement('button');del.type='button';del.className='del';del.textContent='\u2715';del.title='Удалить';
+      del.addEventListener('click',function(){
+        if(!confirm('Удалить разговор «'+c.title+'»?'))return;
+        convApi('DELETE','/api/conversations/'+c.id).then(loadConvList,function(){document.getElementById('topicMsg').textContent='Не удалось удалить разговор.';});
+      });
+      row.appendChild(o);row.appendChild(del);list.appendChild(row);
+    });
+  }).catch(function(){});
+}
+function convSave(role,text){
+  var c=chatConv;
+  if(!c||c.dead)return;
+  convChain=convChain.then(function(){
+    if(c.dead)return {count:c.count};
+    if(!c.id)return convApi('POST','/api/conversations',{topic:c.topic}).then(function(d){c.id=d.id;return convApi('POST','/api/conversations/'+c.id+'/messages',{role:role,text:text});},function(){c.dead=true;return {count:0};});
+    return convApi('POST','/api/conversations/'+c.id+'/messages',{role:role,text:text});
+  }).then(function(d){
+    c.count=d.count;
+    if(role==='assistant'&&d.count-(c.summarizedUpTo||0)>30)convSummarize(c);
+  },function(e){
+    if(e&&e.status===409&&!c.fullShown){c.fullShown=true;addBubble('err','Разговор слишком длинный и больше не сохраняется. Начните новый.');}
+  });
+}
+function convSummarize(c){
+  if(convSummarizing)return;
+  convSummarizing=true;
+  convApi('POST','/api/conversations/'+c.id+'/summarize',{}).then(function(d){
+    if(d&&d.summarized){c.summary=d.summary;c.summarizedUpTo=d.summarizedUpTo;}
+  }).catch(function(){}).then(function(){convSummarizing=false;});
+}
+function openConversation(id){
+  convApi('GET','/api/conversations/'+id).then(function(c){
+    var msgs=c.messages||[];
+    chatConv={id:c.id,summary:c.summary||'',summarizedUpTo:c.summarizedUpTo||0,count:msgs.length};
+    chatPending=[];chatStartPending=false;chatOffset=0;
+    startChat(c.topic||'',true);
+    chatHistory=msgs.map(function(m){return {role:m.role,content:m.text};});
+    chatTopic=c.topic||'';
+    msgs.forEach(function(m){
+      if(m.role==='user')addBubble('me',m.text);
+      else{var p=splitReply(m.text);addBubble('ava',p.eng||m.text,p.expl);}
+    });
+  }).catch(function(){document.getElementById('topicMsg').textContent='Не удалось открыть разговор.';});
 }
 function chatSystemPrompt(topic){
   var t=topic
@@ -1371,15 +1463,16 @@ function chatSystemPrompt(topic){
    +'4) The English part before \uD83D\uDCA1 must not contain Russian. '
    +'5) No markdown, no lists, no emoji except the \uD83D\uDCA1 marker.';
 }
-var CHAT_MAX_MSGS=20;
+var CHAT_MAX_MSGS=30,chatOffset=0;
 function chatMessagesForApi(){
-  var m=chatHistory.slice(-CHAT_MAX_MSGS),out=[];
+  var from=chatConv&&chatConv.summary?(chatConv.summarizedUpTo||0)+chatOffset:0;
+  var m=chatHistory.slice(Math.max(0,from)).slice(-CHAT_MAX_MSGS),out=[];
   m.forEach(function(x){
     var last=out[out.length-1];
     if(last&&last.role===x.role)last.content+='\n'+x.content;
     else out.push({role:x.role,content:x.content});
   });
-  while(out.length&&out[0].role!=='user')out.shift();
+  if(!out.length||out[0].role!=='user')out.unshift({role:'user',content:'Let us continue our conversation.'});
   return out;
 }
 function splitReply(text){
@@ -1475,7 +1568,7 @@ function setChatBusy(b){
   mic.disabled=b||transcribing;
   busy=b;
 }
-function startChat(topic){
+function startChat(topic,resume){
   topic=String(topic||'').replace(/\s+/g,' ').trim().slice(0,100);
   chatTopic=topic;
   chatHistory=[{role:'user',content:topic?'Please start the conversation. Topic: '+topic+'.':'Please start the conversation with a simple question.'}];
@@ -1487,6 +1580,11 @@ function startChat(topic){
   chatLog.textContent='';
   document.getElementById('chatTitle').textContent='Свободный разговор'+(topic?' · '+topic:'');
   applyHfUi();
+  if(resume)return;
+  chatPending=[];chatStartPending=true;
+  var c={id:null,dead:false,summary:'',summarizedUpTo:0,count:0};
+  chatConv=c;
+  c.topic=topic;chatOffset=1;
   requestChatReply(null);
 }
 function requestChatReply(restoreText){
@@ -1495,13 +1593,17 @@ function requestChatReply(restoreText){
   var history=chatHistory;
   if(hfActive)hfSetState('think','Думаю…');
   chatAbort=(typeof AbortController!=='undefined')?new AbortController():null;
-  callClaude(chatSystemPrompt(topic),chatMessagesForApi(),700,chatAbort?chatAbort.signal:undefined).then(function(text){
+  callClaude(chatSystemPrompt(topic)+(chatConv&&chatConv.summary?'\n\nEarlier in this conversation: '+chatConv.summary:''),chatMessagesForApi(),700,chatAbort?chatAbort.signal:undefined).then(function(text){
     if(currentScreen!=='scrChat'||history!==chatHistory)return;
     chatHistory.push({role:'assistant',content:text});
+    chatStartPending=false;
+    chatPending.forEach(function(t){convSave('user',t);});chatPending=[];
+    convSave('assistant',text);
     var parts=splitReply(text);
     addBubble('ava',parts.eng||text,parts.expl);
     setChatBusy(false);
-    if(parts.eng){
+    if(hfActive&&hfPaused){/* вкладка скрыта/пауза: не озвучиваем */}
+    else if(parts.eng){
       avaSpeaking=true;
       if(hfActive)hfSetState('speak','Ava говорит…');
       speak(parts.eng,function(){avaSpeaking=false;if(hfActive)hfListenSoon();});
@@ -1510,10 +1612,10 @@ function requestChatReply(restoreText){
     if(currentScreen!=='scrChat'||history!==chatHistory)return;
     setChatBusy(false);
     var aborted=err.code==='aborted';
-    if(aborted&&chatHistory.length>1)return;
+    if(aborted&&!chatStartPending)return;
     if(!aborted&&hfActive)hfPause(err.message);
-    if(chatHistory.length>1){
-      chatHistory.pop();
+    if(!chatStartPending){
+      chatHistory.pop();chatPending.pop();
       if(restoreText)inp.value=restoreText;
       addBubble('err',err.message);
     }else{
@@ -1532,6 +1634,7 @@ function requestChatReply(restoreText){
 function chatSend(v){
   if(chatBusy)return;
   chatHistory.push({role:'user',content:v});
+  chatPending.push(v);
   addBubble('me',v);
   inp.value='';
   requestChatReply(v);
@@ -1561,7 +1664,7 @@ var HF_MAX_IDLE_MS=10*60*1000; /* или столько без касания */
 var hfTurns=0,hfLastTouch=Date.now(),hfStarting=false;
 function hfTouch(){hfTurns=0;hfLastTouch=Date.now();}
 ['pointerdown','touchstart','keydown'].forEach(function(ev){document.addEventListener(ev,hfTouch,true);});
-var HF_JUNK=['thank you','thanks','thanks for watching','thank you for watching','you','bye','bye bye','subtitles by','subtitles by the amara.org community','please subscribe','okay','ok'];
+var HF_JUNK=['thank you','thanks for watching','thank you for watching','you','subtitles by','subtitles by the amara.org community','please subscribe'];
 function hfIsJunk(t){
   var n=String(t||'').toLowerCase().replace(/[^a-z\u0400-\u04ff0-9' ]+/g,' ').replace(/\s+/g,' ').trim();
   if(!n)return true;
@@ -1752,12 +1855,14 @@ function hfBegin(){
   if(hfActive||hfStarting)return;
   hfOpenMic(function(){
     hfActive=true;hfPaused=false;hfEmpty=0;hfEpoch++;hfTouch();
+    if(document.hidden){hfSuspend();return;}
     hfNext();
   });
 }
 function hfSuspend(){ /* вкладка скрыта / закрывается: пауза и освобождение микрофона */
   if(!hfActive)return;
   hfPause('Пауза — нажмите, чтобы продолжить');
+  stopSpeech();avaSpeaking=false;
   if(hfStream){hfStream.getTracks().forEach(function(t){t.stop();});hfStream=null;}
   hfCloseAudio();
 }
@@ -1787,7 +1892,7 @@ hfMainBtn.addEventListener('click',function(){
   if(hfStarting)return;
   if(hfPaused){
     hfEmpty=0;hfTouch();
-    if(!hfStream){hfOpenMic(function(){hfPaused=false;hfNext();});return;}
+    if(!hfStream){hfOpenMic(function(){hfPaused=false;if(document.hidden){hfSuspend();return;}hfNext();});return;}
     hfPaused=false;hfNext();
   }
 });
